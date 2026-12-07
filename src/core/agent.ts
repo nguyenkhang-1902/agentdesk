@@ -1,3 +1,6 @@
+import path from "node:path";
+import fs from "node:fs";
+
 export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "result"; costUsd: number; inputTokens: number; outputTokens: number };
@@ -12,6 +15,32 @@ async function loadRealQuery(): Promise<QueryFn> {
   return mod.query as unknown as QueryFn;
 }
 
+// The SDK ships the Claude binary as a per-platform optional dep. In dev it's
+// hoisted beside the sdk; electron-builder nests it under the sdk's own
+// node_modules and inside app.asar. A binary inside app.asar can't be exec'd —
+// point the SDK at the app.asar.unpacked copy instead.
+export function resolveClaudeBinary(): string | undefined {
+  try {
+    const sdkDir = path.dirname(require.resolve("@anthropic-ai/claude-agent-sdk"));
+    const pkg = `claude-agent-sdk-${process.platform}-${process.arch}`;
+    const bin = process.platform === "win32" ? "claude.exe" : "claude";
+    const candidates = [
+      path.join(sdkDir, "..", pkg, bin), // hoisted (dev)
+      path.join(sdkDir, "node_modules", "@anthropic-ai", pkg, bin), // nested (packaged)
+    ];
+    const found = candidates.find((c) => fs.existsSync(c));
+    return found && asarToUnpacked(found);
+  } catch {
+    // SDK path not resolvable — let the SDK try its own resolution
+    return undefined;
+  }
+}
+
+// A binary inside app.asar can't be exec'd; its real copy lives in app.asar.unpacked.
+export function asarToUnpacked(p: string): string {
+  return p.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+}
+
 export async function runAgent(
   prompt: string,
   emit: (e: AgentEvent) => void,
@@ -24,6 +53,11 @@ export async function runAgent(
   };
   if (opts.cwd) options.cwd = opts.cwd;
   if (opts.model) options.model = opts.model;
+  // Only for the real SDK (tests inject queryFn): make the bundled binary exec-able when packaged
+  if (!opts.queryFn) {
+    const bin = resolveClaudeBinary();
+    if (bin) options.pathToClaudeCodeExecutable = bin;
+  }
 
   for await (const msg of queryFn({ prompt, options })) {
     if (msg?.type === "assistant") {

@@ -1,5 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { runAgent, type AgentEvent } from "./agent.js";
+import path from "node:path";
+import { existsSync } from "node:fs";
+import { runAgent, resolveClaudeBinary, asarToUnpacked, type AgentEvent } from "./agent.js";
+
+describe("resolveClaudeBinary", () => {
+  it("finds the bundled claude binary on disk", () => {
+    const bin = resolveClaudeBinary();
+    expect(bin && existsSync(bin)).toBe(true);
+    if (process.platform === "win32") expect(bin!.endsWith("claude.exe")).toBe(true);
+  });
+});
+
+describe("asarToUnpacked", () => {
+  const s = path.sep;
+  it("redirects an app.asar path to app.asar.unpacked", () => {
+    expect(asarToUnpacked(`C:${s}app${s}resources${s}app.asar${s}node_modules${s}claude.exe`)).toBe(
+      `C:${s}app${s}resources${s}app.asar.unpacked${s}node_modules${s}claude.exe`,
+    );
+  });
+  it("leaves a dev path (no app.asar) unchanged", () => {
+    const dev = `C:${s}dev${s}node_modules${s}claude.exe`;
+    expect(asarToUnpacked(dev)).toBe(dev);
+  });
+});
 
 function fakeQuery(messages: any[]) {
   return async function* () {
