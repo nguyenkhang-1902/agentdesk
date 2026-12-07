@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "package": "electron-vite build && electron-builder",
+    "package": "electron-vite build && electron-builder --config electron-builder.config.cjs",
+    "pack:dir": "electron-vite build && electron-builder --dir --config electron-builder.config.cjs",
     "test": "vitest run"
   },
   "devDependencies": {
