@@ -1,17 +1,23 @@
-import { query as realQuery } from "@anthropic-ai/claude-agent-sdk";
-
 export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "result"; costUsd: number; inputTokens: number; outputTokens: number };
 
 export type QueryFn = (args: { prompt: string; options?: any }) => AsyncIterable<any>;
 
+// The SDK is ESM-only (sdk.mjs). Our main bundle is CJS, so a static import
+// becomes require() and dies with ERR_REQUIRE_ESM when packaged. Load it via
+// native dynamic import() — rollup keeps import() intact in the CJS output.
+async function loadRealQuery(): Promise<QueryFn> {
+  const mod = await import("@anthropic-ai/claude-agent-sdk");
+  return mod.query as unknown as QueryFn;
+}
+
 export async function runAgent(
   prompt: string,
   emit: (e: AgentEvent) => void,
   opts: { queryFn?: QueryFn; cwd?: string; model?: string } = {},
 ): Promise<void> {
-  const queryFn = opts.queryFn ?? (realQuery as unknown as QueryFn);
+  const queryFn = opts.queryFn ?? (await loadRealQuery());
   const options: Record<string, unknown> = {
     // SDK replaces the subprocess env when `env` is set — spread process.env or PATH is lost
     env: { ...process.env },
