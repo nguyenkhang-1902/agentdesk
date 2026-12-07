@@ -4,5 +4,6 @@ dist/
 release/
 *.log
 .env
-# never commit any login/config-dir
+# never commit any login/config-dir (holds Claude OAuth tokens)
 .agentdesk/
+login/
