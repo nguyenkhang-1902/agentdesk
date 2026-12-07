@@ -1,5 +1,10 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
 import { join } from "node:path";
+import { runAgent } from "../core/agent.js";
+
+ipcMain.handle("agent:run", async (event, prompt: string) => {
+  await runAgent(prompt, (e) => event.sender.send("agent:event", e));
+});
 
 function createWindow() {
   const win = new BrowserWindow({
