@@ -7,12 +7,14 @@ export class TooManyAgents extends Error {}
 export class AgentManager {
   private workers = new Map<string, Worker>();
   private parent = new Map<string, string | null>();
+  private account = new Map<string, string>();
 
   constructor(
     private clientFactory: ClientFactory,
     private store: StateStore,
     private emit: (e: AgentEvent) => void,
     private maxAgents = 3,
+    private configDirFor: (account: string) => string = () => "",
   ) {}
 
   private id(): string {
@@ -28,22 +30,24 @@ export class AgentManager {
       parentId: this.parent.get(w.agentId) ?? null,
       costUsd: w.costUsd,
       tokens: w.tokens,
+      account: this.account.get(w.agentId) ?? "default",
     });
   }
 
-  private launch(agentId: string, task: string, opts: { resume?: string; forkSession?: boolean; cwd?: string; model?: string }, parentId: string | null): Worker {
+  private launch(agentId: string, task: string, opts: { resume?: string; forkSession?: boolean; cwd?: string; model?: string }, parentId: string | null, account: string): Worker {
     this.parent.set(agentId, parentId);
-    const client = this.clientFactory({ resume: opts.resume, forkSession: opts.forkSession, cwd: opts.cwd, model: opts.model });
+    this.account.set(agentId, account);
+    const client = this.clientFactory({ resume: opts.resume, forkSession: opts.forkSession, cwd: opts.cwd, model: opts.model, configDir: this.configDirFor(account) || undefined });
     const w = new Worker(agentId, task, client, this.emit, () => this.record(w));
     this.workers.set(agentId, w);
     void w.start();
     return w;
   }
 
-  create(task: string, model?: string, cwd?: string): string {
+  create(task: string, account: string, model?: string, cwd?: string): string {
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const agentId = this.id();
-    const w = this.launch(agentId, task, { model, cwd }, null);
+    const w = this.launch(agentId, task, { model, cwd }, null, account);
     this.record(w);
     this.emit({ type: "agent_created", agentId, task });
     return agentId;
@@ -70,7 +74,7 @@ export class AgentManager {
     if (!psid) throw new Error("phiên cha chưa chạy xong lượt nào, chưa có gì để fork");
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const childId = this.id();
-    const w = this.launch(childId, text, { resume: psid, forkSession: true, cwd: parent.client.cwd }, parentId);
+    const w = this.launch(childId, text, { resume: psid, forkSession: true, cwd: parent.client.cwd }, parentId, this.account.get(parentId) ?? "default");
     this.record(w);
     this.emit({ type: "agent_created", agentId: childId, task: text, parentId });
     return childId;
@@ -81,7 +85,7 @@ export class AgentManager {
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const rec = this.store.load().find((r) => r.agentId === agentId);
     if (!rec) throw new Error(`no record ${agentId}`);
-    const w = this.launch(agentId, rec.task, { resume: rec.sessionId ?? undefined }, rec.parentId);
+    const w = this.launch(agentId, rec.task, { resume: rec.sessionId ?? undefined }, rec.parentId, rec.account ?? "default");
     w.costUsd = rec.costUsd;
     w.tokens = rec.tokens;
     this.record(w);
@@ -93,6 +97,7 @@ export class AgentManager {
     if (this.workers.has(agentId)) throw new Error(`agent ${agentId} còn chạy, dừng trước đã`);
     this.store.remove(agentId);
     this.parent.delete(agentId);
+    this.account.delete(agentId);
     this.emit({ type: "agent_removed", agentId });
   }
 
@@ -104,6 +109,7 @@ export class AgentManager {
       costUsd: w.costUsd,
       tokens: w.tokens,
       parentId: this.parent.get(w.agentId) ?? null,
+      account: this.account.get(w.agentId) ?? "default",
     }));
     const liveIds = new Set(this.workers.keys());
     const ended: AgentView[] = this.store
@@ -116,6 +122,7 @@ export class AgentManager {
         costUsd: r.costUsd,
         tokens: r.tokens,
         parentId: r.parentId,
+        account: r.account ?? "default",
       }));
     return [...live, ...ended];
   }

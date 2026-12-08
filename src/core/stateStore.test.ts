@@ -6,7 +6,7 @@ import { StateStore } from "./stateStore.js";
 import type { AgentRecord } from "./events.js";
 
 function rec(id: string, over: Partial<AgentRecord> = {}): AgentRecord {
-  return { agentId: id, task: "t", sessionId: null, status: "working", parentId: null, costUsd: 0, tokens: 0, ...over };
+  return { agentId: id, task: "t", sessionId: null, status: "working", parentId: null, costUsd: 0, tokens: 0, account: "default", ...over };
 }
 
 describe("StateStore", () => {

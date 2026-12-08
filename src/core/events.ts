@@ -17,6 +17,7 @@ export interface AgentRecord {
   parentId: string | null;
   costUsd: number;
   tokens: number;
+  account: string;
 }
 
 export interface AgentView {
@@ -26,6 +27,7 @@ export interface AgentView {
   costUsd: number;
   tokens: number;
   parentId: string | null;
+  account: string;
 }
 
 export type ClientEvent =
@@ -38,6 +40,7 @@ export interface SdkClientOptions {
   forkSession?: boolean;
   cwd?: string;
   model?: string;
+  configDir?: string;
 }
 
 export interface SdkClientLike {
@@ -49,3 +52,4 @@ export interface SdkClientLike {
 }
 
 export type ClientFactory = (opts: SdkClientOptions) => SdkClientLike;
+export type { AccountInfo } from "./profiles.js";

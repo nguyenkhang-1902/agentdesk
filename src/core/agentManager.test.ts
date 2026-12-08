@@ -49,14 +49,14 @@ describe("AgentManager", () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it("create respects the cap", () => {
-    mgr.create("t1");
-    mgr.create("t2");
-    expect(() => mgr.create("t3")).toThrow(TooManyAgents);
+    mgr.create("t1", "default");
+    mgr.create("t2", "default");
+    expect(() => mgr.create("t3", "default")).toThrow(TooManyAgents);
     expect(mgr.list()).toHaveLength(2);
   });
 
   it("stop keeps an ended record that list() shows and clear() removes", async () => {
-    const id = mgr.create("t1");
+    const id = mgr.create("t1", "default");
     await tick(); // để worker chạy result + persist
     await mgr.stop(id);
     const ended = mgr.list().find((v) => v.agentId === id)!;
@@ -67,7 +67,7 @@ describe("AgentManager", () => {
   });
 
   it("resume relaunches with the stored session_id", async () => {
-    const id = mgr.create("t1");
+    const id = mgr.create("t1", "default");
     await tick();
     await mgr.stop(id);
     factories.length = 0;
@@ -76,7 +76,7 @@ describe("AgentManager", () => {
   });
 
   it("fork branches from a live parent's session with forkSession", async () => {
-    const pid = mgr.create("parent");
+    const pid = mgr.create("parent", "default");
     await tick(); // parent có sessionId
     factories.length = 0;
     const cid = mgr.fork(pid, "child task");
@@ -87,18 +87,18 @@ describe("AgentManager", () => {
   });
 
   it("fork and resume also respect the cap", async () => {
-    const a = mgr.create("a");
+    const a = mgr.create("a", "default");
     await tick();
     await mgr.stop(a);
-    const b = mgr.create("b");
+    const b = mgr.create("b", "default");
     await tick();
-    mgr.create("c");
+    mgr.create("c", "default");
     expect(() => mgr.fork(b, "x")).toThrow(TooManyAgents);
     expect(() => mgr.resume(a)).toThrow(TooManyAgents);
   });
 
   it("resume restores cost/tokens from the stored record", async () => {
-    const id = mgr.create("t1");
+    const id = mgr.create("t1", "default");
     await tick();
     await mgr.stop(id);
     mgr.resume(id);
@@ -107,9 +107,32 @@ describe("AgentManager", () => {
     expect(v.tokens).toBe(5);
   });
 
+  it("threads the chosen account into configDir and remembers it for fork/resume", async () => {
+    const seen: string[] = [];
+    const mgr2 = new AgentManager(
+      (opts) => {
+        seen.push(opts.configDir ?? "<none>");
+        return new FakeClient(opts);
+      },
+      store,
+      (e) => events.push(e),
+      3,
+      (acc: string) => `/cfg/${acc}`,
+    );
+    const id = mgr2.create("t", "work");
+    expect(seen.at(-1)).toBe("/cfg/work");
+    expect(mgr2.list().find((v) => v.agentId === id)!.account).toBe("work");
+    await tick();
+    mgr2.fork(id, "child");
+    expect(seen.at(-1)).toBe("/cfg/work");
+    await mgr2.stop(id);
+    mgr2.resume(id);
+    expect(seen.at(-1)).toBe("/cfg/work");
+  });
+
   it("clear refuses a live agent; list mixes live and ended", async () => {
-    const live = mgr.create("live");
-    const gone = mgr.create("gone");
+    const live = mgr.create("live", "default");
+    const gone = mgr.create("gone", "default");
     await tick();
     await mgr.stop(gone);
     expect(() => mgr.clear(live)).toThrow();

@@ -94,6 +94,7 @@ export class SdkClient implements SdkClientLike {
   async *events(): AsyncGenerator<ClientEvent> {
     const queryFn = this.queryFn ?? (await loadRealQuery());
     const options: Record<string, unknown> = { env: { ...process.env } };
+    if (this.opts.configDir) options.env = { ...process.env, CLAUDE_CONFIG_DIR: this.opts.configDir };
     if (this.opts.resume) options.resume = this.opts.resume;
     if (this.opts.forkSession) options.forkSession = true;
     if (this.opts.cwd) options.cwd = this.opts.cwd;
