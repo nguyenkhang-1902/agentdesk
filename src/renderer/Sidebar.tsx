@@ -10,11 +10,13 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
   const [err, setErr] = useState("");
 
   const accounts = state.accounts.length ? state.accounts.map((a) => a.name) : ["default"];
+  // account state có thể lệch khi danh sách nạp sau → chốt về giá trị thật trong list.
+  const chosen = accounts.includes(account) ? account : accounts[0];
 
   async function create() {
     if (!task.trim()) return;
     try {
-      await window.agentdesk.create(task.trim(), account, model || undefined);
+      await window.agentdesk.create(task.trim(), chosen, model || undefined);
       setTask("");
       setErr("");
     } catch (e) {
@@ -31,7 +33,7 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
       <div className="composer">
         <textarea value={task} onChange={(e) => setTask(e.target.value)} placeholder="Giao việc cho agent mới…" rows={3} />
         <div className="row">
-          <select value={account} onChange={(e) => setAccount(e.target.value)}>
+          <select value={chosen} onChange={(e) => setAccount(e.target.value)}>
             {accounts.map((n) => (
               <option key={n} value={n}>
                 {n}

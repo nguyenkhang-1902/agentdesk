@@ -34,6 +34,15 @@ describe("reduce", () => {
     expect(s.agents["a"].tokens).toBe(30);
   });
 
+  it("result cộng weeklyTokens vào account của agent (mọi result)", () => {
+    let s = reduce(initialState, { type: "setAccounts", accounts: [{ name: "default", loggedIn: true, tier: "Pro", weeklyTokens: 100 }] });
+    s = reduce(s, ev(created("a"))); // account mặc định "default"
+    s = reduce(s, ev({ type: "result", agentId: "a", subtype: "error_max_turns", costUsd: 0.2, inputTokens: 3, outputTokens: 4 }));
+    expect(s.accounts[0].weeklyTokens).toBe(107); // cộng cả lượt lỗi
+    expect(s.agents["a"].tokens).toBe(0); // agent không cộng khi không success
+    expect(s.agents["a"].costUsd).toBe(0);
+  });
+
   it("tool_result đẩy block", () => {
     let s = reduce(initialState, ev(created("a")));
     s = reduce(s, ev({ type: "tool_result", agentId: "a", toolUseId: "t1", content: "out", isError: false }));

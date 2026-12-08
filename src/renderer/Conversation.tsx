@@ -1,7 +1,6 @@
 import { useState } from "react";
-import type { Dispatch } from "react";
 import Markdown from "react-markdown";
-import type { UiState, Action, Block } from "./state";
+import type { UiState, Block } from "./state";
 
 const CLIP = 2000;
 
@@ -29,7 +28,7 @@ function BlockView({ b }: { b: Block }): JSX.Element {
   return <div className="errline">⚠ {b.message}</div>;
 }
 
-export function Conversation({ state }: { state: UiState; dispatch: Dispatch<Action> }): JSX.Element {
+export function Conversation({ state }: { state: UiState }): JSX.Element {
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   const id = state.selectedId;

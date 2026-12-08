@@ -9,19 +9,15 @@ export function App(): JSX.Element {
   useEffect(() => {
     window.agentdesk.list().then((agents) => dispatch({ type: "setAgents", agents }));
     window.agentdesk.accounts.list().then((accounts) => dispatch({ type: "setAccounts", accounts }));
-    window.agentdesk.onEvent((event) => {
-      dispatch({ type: "event", event });
-      // Sau mỗi lượt kết thúc, usage/tuần của account vừa đổi → nạp lại panel.
-      if (event.type === "result") {
-        window.agentdesk.accounts.list().then((accounts) => dispatch({ type: "setAccounts", accounts }));
-      }
-    });
+    // Usage/tuần của account được reducer cộng từ event result (khớp backend),
+    // nên KHÔNG đọc lại .credentials.json của mọi account mỗi lượt (M3 đã bỏ).
+    window.agentdesk.onEvent((event) => dispatch({ type: "event", event }));
   }, []);
 
   return (
     <div className="app">
       <Sidebar state={state} dispatch={dispatch} />
-      <Conversation state={state} dispatch={dispatch} />
+      <Conversation state={state} />
     </div>
   );
 }

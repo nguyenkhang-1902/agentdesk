@@ -89,8 +89,15 @@ export function reduce(state: UiState, action: Action): UiState {
       const transcripts = push(state, e.agentId, { kind: "result", subtype: e.subtype, costUsd: e.costUsd, inputTokens: e.inputTokens, outputTokens: e.outputTokens });
       const a = state.agents[e.agentId];
       if (!a) return { ...state, transcripts };
-      const agents = { ...state.agents, [e.agentId]: { ...a, costUsd: a.costUsd + e.costUsd, tokens: a.tokens + e.inputTokens + e.outputTokens } };
-      return { ...state, transcripts, agents };
+      const used = e.inputTokens + e.outputTokens;
+      // Agent cost/token: chỉ lượt success (khớp worker). Usage/tuần của account:
+      // mọi result kể cả lỗi (khớp agentManager.addUsage) → cập nhật panel live, khỏi đọc lại file login.
+      const agents =
+        e.subtype === "success"
+          ? { ...state.agents, [e.agentId]: { ...a, costUsd: a.costUsd + e.costUsd, tokens: a.tokens + used } }
+          : state.agents;
+      const accounts = state.accounts.map((acc) => (acc.name === a.account ? { ...acc, weeklyTokens: acc.weeklyTokens + used } : acc));
+      return { ...state, transcripts, agents, accounts };
     }
     default:
       return state;
