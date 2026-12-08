@@ -108,7 +108,7 @@ describe("SdkClient permission options", () => {
     expect(o.allowedTools).toEqual(["Read"]);
     expect(o.disallowedTools).toEqual(["Bash"]);
     expect(o.skills).toBe("all");
-    expect(o.settingSources).toEqual(["user", "project", "local"]);
+    expect(o.settingSources).toEqual(["user"]);
     expect(o.allowDangerouslySkipPermissions).toBeUndefined();
   });
 

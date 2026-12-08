@@ -44,16 +44,19 @@ export class Worker {
 
   // SDK hỏi quyền dùng tool: đổi sang chờ duyệt, phát request, treo tới khi decide().
   canUseTool(toolName: string, input: Record<string, unknown>, meta: { requestId: string; title: string }): Promise<PermissionDecision> {
+    // Phòng requestId rỗng: tự sinh id để nhiều xin-phép song song không trùng key.
+    const rid = meta.requestId || `p${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 8)}`;
     this.setStatus("waiting_approval");
-    this.emit({ type: "permission_request", agentId: this.agentId, requestId: meta.requestId, toolName, title: meta.title, input });
-    return new Promise((resolve) => this.pending.set(meta.requestId, resolve));
+    this.emit({ type: "permission_request", agentId: this.agentId, requestId: rid, toolName, title: meta.title, input });
+    return new Promise((resolve) => this.pending.set(rid, resolve));
   }
 
   decide(requestId: string, allow: boolean, message?: string): void {
     const resolve = this.pending.get(requestId);
     if (!resolve) return;
     this.pending.delete(requestId);
-    this.setStatus("working");
+    // Chỉ trở lại "working" khi không còn xin-phép nào treo (nhiều tool cùng lượt).
+    if (this.pending.size === 0) this.setStatus("working");
     resolve(allow ? { behavior: "allow" } : { behavior: "deny", message: message ?? "Người dùng từ chối" });
   }
 

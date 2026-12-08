@@ -33,12 +33,11 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
 
   async function create() {
     if (!task.trim()) return;
-    const skillsTrim = skillsStr.trim();
     const perms: AgentPerms = {
       permissionMode: mode,
       allowedTools: parseList(allowStr),
       disallowedTools: parseList(denyStr),
-      skills: skillsTrim === "all" ? "all" : parseList(skillsStr),
+      skills: skillsStr.trim().toLowerCase() === "all" ? "all" : parseList(skillsStr),
     };
     try {
       await window.agentdesk.create(task.trim(), chosen, model || undefined, undefined, perms);

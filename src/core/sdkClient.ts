@@ -120,8 +120,9 @@ export class SdkClient implements SdkClientLike {
     if (this.opts.disallowedTools?.length) options.disallowedTools = this.opts.disallowedTools;
     if (this.opts.skills) {
       options.skills = this.opts.skills;
-      // settingSources phải có để CLI tìm thấy SKILL.md trên đĩa; thiếu thì skills rỗng.
-      options.settingSources = ["user", "project", "local"];
+      // Chỉ "user" (config-dir của account) để CLI tìm SKILL.md; KHÔNG lấy project/local
+      // kẻo nạp .claude/settings của thư mục làm việc và âm thầm nới quyền tool.
+      options.settingSources = ["user"];
     }
     if (this.opts.canUseTool) {
       const cb = this.opts.canUseTool;
