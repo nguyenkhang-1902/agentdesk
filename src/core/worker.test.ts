@@ -60,6 +60,17 @@ describe("Worker", () => {
     await run;
   });
 
+  it("non-success result sets status error and does not accumulate cost", async () => {
+    const c = new FakeClient();
+    const w = new Worker("a1", "task", c, () => {});
+    const run = w.start();
+    c.feed({ type: "result", subtype: "error_max_turns", costUsd: 0.2, inputTokens: 1, outputTokens: 1 });
+    c.finish();
+    await run;
+    expect(w.status).toBe("error");
+    expect(w.costUsd).toBe(0);
+  });
+
   it("stop() interrupts and sets ended", async () => {
     const c = new FakeClient();
     const w = new Worker("a1", "task", c, () => {});

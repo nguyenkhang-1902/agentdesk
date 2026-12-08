@@ -85,4 +85,36 @@ describe("AgentManager", () => {
     const view = mgr.list().find((v) => v.agentId === cid)!;
     expect(view.parentId).toBe(pid);
   });
+
+  it("fork and resume also respect the cap", async () => {
+    const a = mgr.create("a");
+    await tick();
+    await mgr.stop(a);
+    const b = mgr.create("b");
+    await tick();
+    mgr.create("c");
+    expect(() => mgr.fork(b, "x")).toThrow(TooManyAgents);
+    expect(() => mgr.resume(a)).toThrow(TooManyAgents);
+  });
+
+  it("resume restores cost/tokens from the stored record", async () => {
+    const id = mgr.create("t1");
+    await tick();
+    await mgr.stop(id);
+    mgr.resume(id);
+    const v = mgr.list().find((x) => x.agentId === id)!;
+    expect(v.costUsd).toBeCloseTo(0.05);
+    expect(v.tokens).toBe(5);
+  });
+
+  it("clear refuses a live agent; list mixes live and ended", async () => {
+    const live = mgr.create("live");
+    const gone = mgr.create("gone");
+    await tick();
+    await mgr.stop(gone);
+    expect(() => mgr.clear(live)).toThrow();
+    const status = Object.fromEntries(mgr.list().map((v) => [v.agentId, v.status]));
+    expect(status[gone]).toBe("ended");
+    expect(status[live]).not.toBe("ended");
+  });
 });
