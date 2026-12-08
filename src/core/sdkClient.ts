@@ -10,6 +10,7 @@ class PushQueue<T> {
   private resolver: ((r: IteratorResult<T>) => void) | null = null;
   private closed = false;
   push(item: T): void {
+    if (this.closed) return; // stream đã đóng: bỏ qua, không nạp lượt chết
     if (this.resolver) {
       const r = this.resolver;
       this.resolver = null;

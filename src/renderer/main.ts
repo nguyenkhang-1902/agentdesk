@@ -36,11 +36,15 @@ async function onAct(ev: Event, id: string): Promise<void> {
   const card = ev.currentTarget as HTMLElement;
   const text = (card.querySelector(".send") as HTMLInputElement | null)?.value ?? "";
   const act = btn.dataset.act;
-  if (act === "stop") await window.agentdesk.stop(id);
-  else if (act === "resume") await window.agentdesk.resume(id);
-  else if (act === "clear") await window.agentdesk.clear(id);
-  else if (act === "send" && text) await window.agentdesk.send(id, text);
-  else if (act === "fork" && text) await window.agentdesk.fork(id, text);
+  try {
+    if (act === "stop") await window.agentdesk.stop(id);
+    else if (act === "resume") await window.agentdesk.resume(id);
+    else if (act === "clear") await window.agentdesk.clear(id);
+    else if (act === "send" && text) await window.agentdesk.send(id, text);
+    else if (act === "fork" && text) await window.agentdesk.fork(id, text);
+  } catch (err) {
+    alert((err as Error).message);
+  }
   await refresh();
 }
 
