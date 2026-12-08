@@ -120,7 +120,10 @@ ${lead}Dùng tool "message_teammate" để hỏi/nhắn 1 đồng đội theo t�
     const w = this.build(workerId, task, { model: model ?? this.workerModel }, leadId, account, perms, { team, role: "member", name });
     this.record(w);
     this.emit({ type: "agent_created", agentId: workerId, task, account, parentId: leadId, team, role: "member", name });
-    return await w.startAndWait();
+    const reply = await w.startAndWait();
+    // Giao-rồi-xong: trả slot về (để trưởng giao tiếp việc khác), giữ bản ghi (ended, lồng dưới trưởng) để xem lại.
+    await this.stop(workerId);
+    return reply;
   }
 
   // Nhắn 1 đồng đội cùng nhóm theo tên, chờ trả lời.
@@ -129,7 +132,12 @@ ${lead}Dùng tool "message_teammate" để hỏi/nhắn 1 đồng đội theo t�
     const target = [...this.workers.entries()].find(
       ([id]) => id !== fromId && this.meta.get(id)?.team === team && (this.meta.get(id)?.name ?? "").toLowerCase() === teammateName.toLowerCase(),
     );
-    if (!target) return `Không tìm thấy đồng đội "${teammateName}" trong nhóm.`;
+    if (!target) {
+      const names = [...this.workers.keys()]
+        .filter((id) => id !== fromId && this.meta.get(id)?.team === team)
+        .map((id) => this.meta.get(id)?.name ?? id);
+      return `Không tìm thấy đồng đội "${teammateName}". Đồng đội trong nhóm: ${names.join(", ") || "(chưa có ai)"}.`;
+    }
     try {
       return await target[1].ask(message);
     } catch {

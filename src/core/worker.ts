@@ -40,8 +40,12 @@ export class Worker {
 
   // Nhờ agent đang chờ-nhập làm 1 việc, chờ trả lời (đồng đội nhắn nhau).
   async ask(text: string): Promise<string> {
+    // Check bận TRƯỚC khi gom lượt: nếu không, captureTurn đè mất lượt đang chờ của người khác.
+    if (this.status !== "waiting_input" && this.status !== "error") {
+      throw new AgentBusy(`agent ${this.agentId} is ${this.status}`);
+    }
     const p = this.captureTurn();
-    await this.send(text); // ném AgentBusy nếu đang bận
+    await this.send(text);
     return p;
   }
 
