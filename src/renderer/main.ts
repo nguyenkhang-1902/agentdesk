@@ -30,6 +30,18 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 }
 
+// Lệnh login/usage dài: copy sẵn vào clipboard rồi hiện, vì text trong alert() không chọn/copy được.
+async function showCmd(what: string, cmd: string): Promise<void> {
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(cmd);
+    copied = true;
+  } catch {
+    /* clipboard bị chặn -> người dùng tự copy từ text dưới */
+  }
+  alert(`${what} — ${copied ? "đã COPY lệnh vào clipboard" : "copy lệnh dưới"}. Dán vào PowerShell:\n\n${cmd}`);
+}
+
 async function onAct(ev: Event, id: string): Promise<void> {
   const btn = (ev.target as HTMLElement).closest("button");
   if (!btn) return;
@@ -102,8 +114,8 @@ accountList.addEventListener("click", async (ev) => {
   if (!btn) return;
   const name = (btn.closest("[data-acc]") as HTMLElement).dataset.acc!;
   try {
-    if (btn.dataset.act === "login") alert(await window.agentdesk.accounts.loginHint(name));
-    else if (btn.dataset.act === "usage") alert(await window.agentdesk.accounts.usageHint(name));
+    if (btn.dataset.act === "login") await showCmd("Đăng nhập", await window.agentdesk.accounts.loginHint(name));
+    else if (btn.dataset.act === "usage") await showCmd("Xem usage", await window.agentdesk.accounts.usageHint(name));
     else if (btn.dataset.act === "del") await window.agentdesk.accounts.delete(name);
   } catch (err) {
     alert((err as Error).message);

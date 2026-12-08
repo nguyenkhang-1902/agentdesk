@@ -54,6 +54,7 @@ describe("Profiles", () => {
     const h = p.loginHint("work");
     expect(h).toContain("CLAUDE_CONFIG_DIR");
     expect(h).toContain(path.join(root, "work"));
+    expect(h).toContain("auth login");
   });
 
   it("usageHint points at the account dir and mentions /usage", () => {

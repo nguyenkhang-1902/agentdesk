@@ -72,17 +72,18 @@ export class Profiles {
     return { CLAUDE_CONFIG_DIR: this.dirOf(name) };
   }
 
-  private hint(name: string, slash: string): string {
+  private exe(): string {
     const bin = resolveClaudeBinary();
-    const cmd = bin ? `& "${bin}"` : "claude";
-    return `$env:CLAUDE_CONFIG_DIR="${this.dirOf(name)}"; ${cmd}   # rồi gõ ${slash}`;
+    return bin ? `& "${bin}"` : "claude";
   }
 
+  // `auth login` là lệnh con chuyên dụng — không cần vào REPL tương tác (binary bọc không auto-REPL khi gọi trần).
   loginHint(name: string): string {
-    return this.hint(name, "/login");
+    return `$env:CLAUDE_CONFIG_DIR="${this.dirOf(name)}"; ${this.exe()} auth login`;
   }
 
+  // /usage là slash command, chỉ có trong phiên tương tác -> mở claude rồi gõ /usage.
   usageHint(name: string): string {
-    return this.hint(name, "/usage");
+    return `$env:CLAUDE_CONFIG_DIR="${this.dirOf(name)}"; ${this.exe()}   # phiên mở ra, gõ: /usage`;
   }
 }
