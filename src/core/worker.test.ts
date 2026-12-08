@@ -1,0 +1,71 @@
+import { describe, it, expect } from "vitest";
+import { Worker, AgentBusy } from "./worker.js";
+import type { AgentEvent, ClientEvent, SdkClientLike } from "./events.js";
+
+// Fake client: đẩy ClientEvent theo kịch bản qua 1 PushQueue tối giản.
+class FakeClient implements SdkClientLike {
+  sessionId: string | null = "s1";
+  cwd?: string;
+  private buf: ClientEvent[] = [];
+  private resolve: (() => void) | null = null;
+  private done = false;
+  query(_t: string): void {}
+  feed(e: ClientEvent): void {
+    this.buf.push(e);
+    this.resolve?.();
+    this.resolve = null;
+  }
+  finish(): void {
+    this.done = true;
+    this.resolve?.();
+    this.resolve = null;
+  }
+  async *events(): AsyncGenerator<ClientEvent> {
+    while (true) {
+      while (this.buf.length) yield this.buf.shift()!;
+      if (this.done) return;
+      await new Promise<void>((r) => (this.resolve = r));
+    }
+  }
+  async interrupt(): Promise<void> {
+    this.finish();
+  }
+}
+
+describe("Worker", () => {
+  it("emits text, accumulates cost/tokens, goes waiting_input on success result", async () => {
+    const c = new FakeClient();
+    const events: AgentEvent[] = [];
+    const persisted: Array<[string | null, string]> = [];
+    const w = new Worker("a1", "task", c, (e) => events.push(e), (sid, st) => persisted.push([sid, st]));
+    const run = w.start();
+    c.feed({ type: "text", text: "hello" });
+    c.feed({ type: "result", subtype: "success", costUsd: 0.1, inputTokens: 20, outputTokens: 5 });
+    c.finish();
+    await run;
+    expect(w.costUsd).toBeCloseTo(0.1);
+    expect(w.tokens).toBe(25);
+    expect(w.status).toBe("waiting_input");
+    expect(events.map((e) => e.type)).toContain("text");
+    expect(events.map((e) => e.type)).toContain("result");
+    expect(persisted.at(-1)).toEqual(["s1", "waiting_input"]);
+  });
+
+  it("send() rejects while working", async () => {
+    const c = new FakeClient();
+    const w = new Worker("a1", "task", c, () => {});
+    const run = w.start(); // status -> working, loop chờ
+    await expect(w.send("more")).rejects.toBeInstanceOf(AgentBusy);
+    c.finish();
+    await run;
+  });
+
+  it("stop() interrupts and sets ended", async () => {
+    const c = new FakeClient();
+    const w = new Worker("a1", "task", c, () => {});
+    const run = w.start();
+    await w.stop();
+    await run;
+    expect(w.status).toBe("ended");
+  });
+});
