@@ -54,6 +54,8 @@ export function Conversation({ state, dispatch }: { state: UiState; dispatch: Di
   if (!id) return <main className="main empty">Chọn một agent bên trái, hoặc tạo agent mới.</main>;
   const a = state.agents[id];
   const blocks = state.transcripts[id] ?? [];
+  // Backend chỉ nhận send/fork khi agent chờ-nhập hoặc lỗi; đang chạy mà gửi sẽ báo "is working".
+  const idle = a.status === "waiting_input" || a.status === "error";
 
   async function decide(requestId: string, allow: boolean) {
     try {
@@ -102,11 +104,16 @@ export function Conversation({ state, dispatch }: { state: UiState; dispatch: Di
         ))}
       </div>
       <div className="inputbar">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Gửi tiếp…" rows={2} />
-        <button disabled={!text.trim()} onClick={() => act(() => window.agentdesk.send(id, text), true)}>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={idle ? "Gửi tiếp…" : "Agent đang chạy — chờ xong lượt rồi gửi"}
+          rows={2}
+        />
+        <button disabled={!idle || !text.trim()} onClick={() => act(() => window.agentdesk.send(id, text), true)}>
           Gửi
         </button>
-        <button disabled={!text.trim()} onClick={() => act(() => window.agentdesk.fork(id, text), true)}>
+        <button disabled={!idle || !text.trim()} onClick={() => act(() => window.agentdesk.fork(id, text), true)}>
           Fork
         </button>
       </div>
