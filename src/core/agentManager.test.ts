@@ -1,0 +1,88 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { AgentManager, TooManyAgents } from "./agentManager.js";
+import { StateStore } from "./stateStore.js";
+import type { AgentEvent, ClientEvent, SdkClientLike, SdkClientOptions } from "./events.js";
+
+class FakeClient implements SdkClientLike {
+  sessionId: string | null;
+  cwd?: string;
+  constructor(public opts: SdkClientOptions) {
+    this.sessionId = opts.resume ?? "sess-new";
+    this.cwd = opts.cwd;
+  }
+  query(_t: string): void {}
+  async *events(): AsyncGenerator<ClientEvent> {
+    // phát 1 result thành công ngay để worker chuyển waiting_input + lưu sessionId
+    yield { type: "result", subtype: "success", costUsd: 0.05, inputTokens: 4, outputTokens: 1 };
+    await new Promise<void>(() => {}); // treo như streaming còn mở
+  }
+  async interrupt(): Promise<void> {}
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe("AgentManager", () => {
+  let dir: string;
+  let store: StateStore;
+  let events: AgentEvent[];
+  let factories: SdkClientOptions[];
+  let mgr: AgentManager;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "agentdesk-"));
+    store = new StateStore(path.join(dir, "state.json"));
+    events = [];
+    factories = [];
+    mgr = new AgentManager(
+      (opts) => {
+        factories.push(opts);
+        return new FakeClient(opts);
+      },
+      store,
+      (e) => events.push(e),
+      2,
+    );
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("create respects the cap", () => {
+    mgr.create("t1");
+    mgr.create("t2");
+    expect(() => mgr.create("t3")).toThrow(TooManyAgents);
+    expect(mgr.list()).toHaveLength(2);
+  });
+
+  it("stop keeps an ended record that list() shows and clear() removes", async () => {
+    const id = mgr.create("t1");
+    await tick(); // để worker chạy result + persist
+    await mgr.stop(id);
+    const ended = mgr.list().find((v) => v.agentId === id)!;
+    expect(ended.status).toBe("ended");
+    mgr.clear(id);
+    expect(mgr.list().find((v) => v.agentId === id)).toBeUndefined();
+    expect(events.map((e) => e.type)).toContain("agent_removed");
+  });
+
+  it("resume relaunches with the stored session_id", async () => {
+    const id = mgr.create("t1");
+    await tick();
+    await mgr.stop(id);
+    factories.length = 0;
+    mgr.resume(id);
+    expect(factories.at(-1)!.resume).toBe("sess-new");
+  });
+
+  it("fork branches from a live parent's session with forkSession", async () => {
+    const pid = mgr.create("parent");
+    await tick(); // parent có sessionId
+    factories.length = 0;
+    const cid = mgr.fork(pid, "child task");
+    expect(cid).not.toBe(pid);
+    expect(factories.at(-1)).toMatchObject({ resume: "sess-new", forkSession: true });
+    const view = mgr.list().find((v) => v.agentId === cid)!;
+    expect(view.parentId).toBe(pid);
+  });
+});
