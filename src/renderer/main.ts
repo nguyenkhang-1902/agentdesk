@@ -61,7 +61,7 @@ async function refresh(): Promise<void> {
 window.agentdesk.onEvent((e: AgentEvent) => {
   if (e.type === "text") appendLog(e.agentId, e.text);
   else if (e.type === "tool_use") appendLog(e.agentId, `\n[tool] ${e.name}\n`);
-  else if (e.type === "result") appendLog(e.agentId, `\n— cost $${e.costUsd.toFixed(4)} · in ${e.inputTokens} · out ${e.outputTokens}\n`);
+  else if (e.type === "result") { appendLog(e.agentId, `\n— cost $${e.costUsd.toFixed(4)} · in ${e.inputTokens} · out ${e.outputTokens}\n`); void refreshAccounts(); }
   else if (e.type === "error") appendLog(e.agentId, `\n[lỗi] ${e.message}\n`);
   void refresh();
 });
@@ -85,13 +85,14 @@ async function refreshAccounts(): Promise<void> {
   const accs = await window.agentdesk.accounts.list();
   const cur = accountSel.value;
   accountSel.innerHTML = accs
-    .map((a) => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}${a.loggedIn ? "" : " (chưa login)"}</option>`)
+    .map((a) => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}${a.tier ? ` (${a.tier})` : ""}${a.loggedIn ? "" : " — chưa login"}</option>`)
     .join("");
   if (accs.some((a) => a.name === cur)) accountSel.value = cur;
   accountList.innerHTML = accs
     .map(
-      (a) => `<div data-acc="${escapeHtml(a.name)}">${escapeHtml(a.name)} · ${a.loggedIn ? "đã login" : "chưa login"}
-      <button data-act="login">Lệnh login</button>${a.name === "default" ? "" : `<button data-act="del">Xoá</button>`}</div>`,
+      (a) => `<div data-acc="${escapeHtml(a.name)}">${escapeHtml(a.name)} · ${a.tier ?? "—"} · ${a.loggedIn ? "đã login" : "chưa login"} · ${a.weeklyTokens.toLocaleString()} tok/tuần
+      <button data-act="login">Lệnh login</button>
+      <button data-act="usage">/usage</button>${a.name === "default" ? "" : `<button data-act="del">Xoá</button>`}</div>`,
     )
     .join("");
 }
@@ -102,6 +103,7 @@ accountList.addEventListener("click", async (ev) => {
   const name = (btn.closest("[data-acc]") as HTMLElement).dataset.acc!;
   try {
     if (btn.dataset.act === "login") alert(await window.agentdesk.accounts.loginHint(name));
+    else if (btn.dataset.act === "usage") alert(await window.agentdesk.accounts.usageHint(name));
     else if (btn.dataset.act === "del") await window.agentdesk.accounts.delete(name);
   } catch (err) {
     alert((err as Error).message);
