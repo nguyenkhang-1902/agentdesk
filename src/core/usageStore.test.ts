@@ -9,6 +9,12 @@ describe("isoWeek", () => {
     expect(isoWeek(new Date("2026-01-01T00:00:00Z"))).toBe("2026-W01"); // thứ 5 -> tuần 1
     expect(isoWeek(new Date("2026-12-08T00:00:00Z"))).toBe("2026-W50");
   });
+
+  it("handles year boundary and Sunday as end of week", () => {
+    expect(isoWeek(new Date("2027-01-01T00:00:00Z"))).toBe("2026-W53"); // thứ 6 thuộc tuần 53 của 2026
+    expect(isoWeek(new Date("2026-12-06T00:00:00Z"))).toBe("2026-W49"); // CN còn tuần 49
+    expect(isoWeek(new Date("2026-12-07T00:00:00Z"))).toBe("2026-W50"); // T2 sang tuần 50
+  });
 });
 
 describe("UsageStore", () => {
