@@ -40,6 +40,8 @@ export class AgentManager {
     this.account.set(agentId, account);
     const client = this.clientFactory({ resume: opts.resume, forkSession: opts.forkSession, cwd: opts.cwd, model: opts.model, configDir: this.configDirFor(account) || undefined });
     const emit = (e: AgentEvent) => {
+      // Đếm MỌI result (kể cả turn lỗi): token đã tiêu thật, tính vào hạn mức tuần của account.
+      // Khác với w.tokens (chỉ cộng turn success) — đó là "việc xong", còn đây là "đã xài".
       if (e.type === "result") this.addUsage(account, e.inputTokens + e.outputTokens);
       this.emit(e);
     };

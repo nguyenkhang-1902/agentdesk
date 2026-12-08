@@ -158,6 +158,27 @@ describe("AgentManager", () => {
     expect(added).toContainEqual(["work", 5]);
   });
 
+  it("counts usage even for a non-success result (tokens were spent)", async () => {
+    class ErrClient extends FakeClient {
+      async *events(): AsyncGenerator<ClientEvent> {
+        yield { type: "result", subtype: "error_max_turns", costUsd: 0.02, inputTokens: 7, outputTokens: 2 };
+        await new Promise<void>(() => {});
+      }
+    }
+    const added: Array<[string, number]> = [];
+    const mgr2 = new AgentManager(
+      (opts) => new ErrClient(opts),
+      store,
+      () => {},
+      3,
+      () => "/cfg",
+      (acc: string, tok: number) => added.push([acc, tok]),
+    );
+    mgr2.create("t", "work");
+    await tick();
+    expect(added).toContainEqual(["work", 9]); // 7 + 2, dù turn lỗi
+  });
+
   it("clear refuses a live agent; list mixes live and ended", async () => {
     const live = mgr.create("live", "default");
     const gone = mgr.create("gone", "default");

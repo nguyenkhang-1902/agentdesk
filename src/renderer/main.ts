@@ -61,7 +61,7 @@ async function refresh(): Promise<void> {
 window.agentdesk.onEvent((e: AgentEvent) => {
   if (e.type === "text") appendLog(e.agentId, e.text);
   else if (e.type === "tool_use") appendLog(e.agentId, `\n[tool] ${e.name}\n`);
-  else if (e.type === "result") { appendLog(e.agentId, `\n— cost $${e.costUsd.toFixed(4)} · in ${e.inputTokens} · out ${e.outputTokens}\n`); void refreshAccounts(); }
+  else if (e.type === "result") appendLog(e.agentId, `\n— cost $${e.costUsd.toFixed(4)} · in ${e.inputTokens} · out ${e.outputTokens}\n`);
   else if (e.type === "error") appendLog(e.agentId, `\n[lỗi] ${e.message}\n`);
   void refresh();
 });
