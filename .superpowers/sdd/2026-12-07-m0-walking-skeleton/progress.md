@@ -33,3 +33,5 @@ Subagents cannot visually confirm the Electron window (Task 1 Step 8, Task 4 Ste
   - R5 revised note: the import() fix (R5) is folded into the same agent.ts commit as the binary-path fix (R6).
 - M0 WALKING SKELETON: DONE. Button -> runs one Claude agent via bundled SDK -> streams text + token counts to renderer over IPC -> packaged exe runs the bundled binary. NEXT milestone: M1+ per docs/specs/2026-12-07-agentdesk-architecture.md (M2 profiles/accounts seeded by login/default).
 
+
+- M0 PACKAGED SMOKE GREEN (Khang, 2026-12-07, committed code 4166d7e): real reply "Thu Hai", cost $0.207 / in 50071 / out 652, no error. DoD closed. M0 DONE.
