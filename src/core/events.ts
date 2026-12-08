@@ -1,4 +1,14 @@
-export type AgentStatus = "starting" | "working" | "waiting_input" | "error" | "ended";
+export type AgentStatus = "starting" | "working" | "waiting_input" | "waiting_approval" | "error" | "ended";
+
+export type PermissionMode = "default" | "acceptEdits" | "bypassPermissions" | "plan";
+export type PermissionDecision = { behavior: "allow" } | { behavior: "deny"; message?: string };
+
+export interface AgentPerms {
+  permissionMode?: PermissionMode;
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  skills?: string[] | "all";
+}
 
 export type AgentEvent =
   | { type: "agent_created"; agentId: string; task: string; parentId?: string | null }
@@ -7,6 +17,7 @@ export type AgentEvent =
   | { type: "text"; agentId: string; text: string }
   | { type: "tool_use"; agentId: string; name: string; input: unknown }
   | { type: "tool_result"; agentId: string; toolUseId: string; content: string; isError: boolean }
+  | { type: "permission_request"; agentId: string; requestId: string; toolName: string; title: string; input: unknown }
   | { type: "result"; agentId: string; subtype: string; costUsd: number; inputTokens: number; outputTokens: number }
   | { type: "error"; agentId: string; message: string };
 
@@ -19,6 +30,7 @@ export interface AgentRecord {
   costUsd: number;
   tokens: number;
   account: string;
+  perms?: AgentPerms;
 }
 
 export interface AgentView {
@@ -29,6 +41,7 @@ export interface AgentView {
   tokens: number;
   parentId: string | null;
   account: string;
+  permissionMode?: PermissionMode;
 }
 
 export type ClientEvent =
@@ -43,6 +56,11 @@ export interface SdkClientOptions {
   cwd?: string;
   model?: string;
   configDir?: string;
+  permissionMode?: PermissionMode;
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  skills?: string[] | "all";
+  canUseTool?: (toolName: string, input: Record<string, unknown>, meta: { requestId: string; title: string }) => Promise<PermissionDecision>;
 }
 
 export interface SdkClientLike {

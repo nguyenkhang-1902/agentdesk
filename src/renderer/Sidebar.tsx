@@ -1,12 +1,30 @@
 import { useState } from "react";
 import type { Dispatch } from "react";
 import type { UiState, Action } from "./state";
+import type { AgentPerms, PermissionMode } from "../core/events";
 import { Accounts } from "./Accounts";
+
+const MODES: { value: PermissionMode; label: string }[] = [
+  { value: "default", label: "Hỏi từng việc" },
+  { value: "acceptEdits", label: "Tự duyệt sửa file" },
+  { value: "bypassPermissions", label: "Mở hết (nguy hiểm)" },
+  { value: "plan", label: "Chỉ lên kế hoạch" },
+];
+
+// "a, b ,c" → ["a","b","c"]; rỗng → undefined (không set, để SDK dùng mặc định).
+function parseList(s: string): string[] | undefined {
+  const items = s.split(",").map((x) => x.trim()).filter(Boolean);
+  return items.length ? items : undefined;
+}
 
 export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatch<Action> }): JSX.Element {
   const [task, setTask] = useState("");
   const [account, setAccount] = useState("default");
   const [model, setModel] = useState("");
+  const [mode, setMode] = useState<PermissionMode>("default");
+  const [allowStr, setAllowStr] = useState("");
+  const [denyStr, setDenyStr] = useState("");
+  const [skillsStr, setSkillsStr] = useState("");
   const [err, setErr] = useState("");
 
   const accounts = state.accounts.length ? state.accounts.map((a) => a.name) : ["default"];
@@ -15,8 +33,15 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
 
   async function create() {
     if (!task.trim()) return;
+    const skillsTrim = skillsStr.trim();
+    const perms: AgentPerms = {
+      permissionMode: mode,
+      allowedTools: parseList(allowStr),
+      disallowedTools: parseList(denyStr),
+      skills: skillsTrim === "all" ? "all" : parseList(skillsStr),
+    };
     try {
-      await window.agentdesk.create(task.trim(), chosen, model || undefined);
+      await window.agentdesk.create(task.trim(), chosen, model || undefined, undefined, perms);
       setTask("");
       setErr("");
     } catch (e) {
@@ -42,6 +67,19 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
           </select>
           <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="model (tuỳ chọn)" />
         </div>
+        <select value={mode} onChange={(e) => setMode(e.target.value as PermissionMode)}>
+          {MODES.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <details className="advanced">
+          <summary>Nâng cao</summary>
+          <input value={allowStr} onChange={(e) => setAllowStr(e.target.value)} placeholder="luôn cho (Read, Grep…)" />
+          <input value={denyStr} onChange={(e) => setDenyStr(e.target.value)} placeholder="luôn cấm (Bash…)" />
+          <input value={skillsStr} onChange={(e) => setSkillsStr(e.target.value)} placeholder="skills: all hoặc pdf, docx" />
+        </details>
         <button onClick={create}>+ Agent mới</button>
         {err && <div className="err">{err}</div>}
       </div>

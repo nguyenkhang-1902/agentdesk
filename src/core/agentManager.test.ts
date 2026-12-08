@@ -143,6 +143,22 @@ describe("AgentManager", () => {
     expect(seen.at(-1)).toBe("/cfg/work");
   });
 
+  it("threads permissions into the client and inherits them on fork/resume", async () => {
+    const perms = { permissionMode: "acceptEdits" as const, allowedTools: ["Read"], disallowedTools: ["Bash"], skills: "all" as const };
+    const id = mgr.create("t", "default", undefined, undefined, perms);
+    expect(factories.at(-1)).toMatchObject({ permissionMode: "acceptEdits", allowedTools: ["Read"], disallowedTools: ["Bash"], skills: "all" });
+    expect(typeof factories.at(-1)!.canUseTool).toBe("function");
+    expect(mgr.list().find((v) => v.agentId === id)!.permissionMode).toBe("acceptEdits");
+    await tick();
+    factories.length = 0;
+    mgr.fork(id, "child");
+    expect(factories.at(-1)!.permissionMode).toBe("acceptEdits"); // fork kế thừa
+    await mgr.stop(id);
+    factories.length = 0;
+    mgr.resume(id);
+    expect(factories.at(-1)!.permissionMode).toBe("acceptEdits"); // resume khôi phục từ record
+  });
+
   it("adds account usage when an agent produces a result", async () => {
     const added: Array<[string, number]> = [];
     const mgr2 = new AgentManager(

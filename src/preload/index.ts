@@ -1,9 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { AgentEvent, AgentView, AccountView } from "../core/events.js";
+import type { AgentEvent, AgentView, AccountView, AgentPerms } from "../core/events.js";
 
 contextBridge.exposeInMainWorld("agentdesk", {
-  create: (task: string, account: string, model?: string, cwd?: string): Promise<string> =>
-    ipcRenderer.invoke("agent:create", task, account, model, cwd),
+  create: (task: string, account: string, model?: string, cwd?: string, perms?: AgentPerms): Promise<string> =>
+    ipcRenderer.invoke("agent:create", task, account, model, cwd, perms),
+  decide: (id: string, requestId: string, allow: boolean, message?: string): Promise<void> =>
+    ipcRenderer.invoke("agent:decide", id, requestId, allow, message),
   accounts: {
     list: (): Promise<AccountView[]> => ipcRenderer.invoke("accounts:list"),
     create: (name: string): Promise<void> => ipcRenderer.invoke("accounts:create", name),

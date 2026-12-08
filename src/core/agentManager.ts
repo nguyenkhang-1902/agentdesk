@@ -1,6 +1,6 @@
 import { Worker } from "./worker.js";
 import type { StateStore } from "./stateStore.js";
-import type { AgentEvent, AgentRecord, AgentStatus, AgentView, ClientFactory } from "./events.js";
+import type { AgentEvent, AgentPerms, AgentRecord, AgentStatus, AgentView, ClientFactory } from "./events.js";
 
 export class TooManyAgents extends Error {}
 
@@ -8,6 +8,7 @@ export class AgentManager {
   private workers = new Map<string, Worker>();
   private parent = new Map<string, string | null>();
   private account = new Map<string, string>();
+  private perms = new Map<string, AgentPerms>();
 
   constructor(
     private clientFactory: ClientFactory,
@@ -32,32 +33,51 @@ export class AgentManager {
       costUsd: w.costUsd,
       tokens: w.tokens,
       account: this.account.get(w.agentId) ?? "default",
+      perms: this.perms.get(w.agentId) ?? {},
     });
   }
 
-  private launch(agentId: string, task: string, opts: { resume?: string; forkSession?: boolean; cwd?: string; model?: string }, parentId: string | null, account: string): Worker {
+  private launch(agentId: string, task: string, opts: { resume?: string; forkSession?: boolean; cwd?: string; model?: string }, parentId: string | null, account: string, perms: AgentPerms): Worker {
     this.parent.set(agentId, parentId);
     this.account.set(agentId, account);
-    const client = this.clientFactory({ resume: opts.resume, forkSession: opts.forkSession, cwd: opts.cwd, model: opts.model, configDir: this.configDirFor(account) || undefined });
+    this.perms.set(agentId, perms);
+    // w gán ngay dưới; canUseTool chỉ chạy khi SDK hỏi (sau start) nên tham chiếu trễ là an toàn.
+    let w!: Worker;
+    const client = this.clientFactory({
+      resume: opts.resume,
+      forkSession: opts.forkSession,
+      cwd: opts.cwd,
+      model: opts.model,
+      configDir: this.configDirFor(account) || undefined,
+      permissionMode: perms.permissionMode,
+      allowedTools: perms.allowedTools,
+      disallowedTools: perms.disallowedTools,
+      skills: perms.skills,
+      canUseTool: (toolName, input, meta) => w.canUseTool(toolName, input, meta),
+    });
     const emit = (e: AgentEvent) => {
       // Đếm MỌI result (kể cả turn lỗi): token đã tiêu thật, tính vào hạn mức tuần của account.
       // Khác với w.tokens (chỉ cộng turn success) — đó là "việc xong", còn đây là "đã xài".
       if (e.type === "result") this.addUsage(account, e.inputTokens + e.outputTokens);
       this.emit(e);
     };
-    const w = new Worker(agentId, task, client, emit, () => this.record(w));
+    w = new Worker(agentId, task, client, emit, () => this.record(w));
     this.workers.set(agentId, w);
     void w.start();
     return w;
   }
 
-  create(task: string, account: string, model?: string, cwd?: string): string {
+  create(task: string, account: string, model?: string, cwd?: string, perms: AgentPerms = {}): string {
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const agentId = this.id();
-    const w = this.launch(agentId, task, { model, cwd }, null, account);
+    const w = this.launch(agentId, task, { model, cwd }, null, account, perms);
     this.record(w);
     this.emit({ type: "agent_created", agentId, task });
     return agentId;
+  }
+
+  decide(agentId: string, requestId: string, allow: boolean, message?: string): void {
+    this.workers.get(agentId)?.decide(requestId, allow, message);
   }
 
   async stop(agentId: string): Promise<void> {
@@ -81,7 +101,7 @@ export class AgentManager {
     if (!psid) throw new Error("phiên cha chưa chạy xong lượt nào, chưa có gì để fork");
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const childId = this.id();
-    const w = this.launch(childId, text, { resume: psid, forkSession: true, cwd: parent.client.cwd }, parentId, this.account.get(parentId) ?? "default");
+    const w = this.launch(childId, text, { resume: psid, forkSession: true, cwd: parent.client.cwd }, parentId, this.account.get(parentId) ?? "default", this.perms.get(parentId) ?? {});
     this.record(w);
     this.emit({ type: "agent_created", agentId: childId, task: text, parentId });
     return childId;
@@ -92,7 +112,7 @@ export class AgentManager {
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const rec = this.store.load().find((r) => r.agentId === agentId);
     if (!rec) throw new Error(`no record ${agentId}`);
-    const w = this.launch(agentId, rec.task, { resume: rec.sessionId ?? undefined }, rec.parentId, rec.account ?? "default");
+    const w = this.launch(agentId, rec.task, { resume: rec.sessionId ?? undefined }, rec.parentId, rec.account ?? "default", rec.perms ?? {});
     w.costUsd = rec.costUsd;
     w.tokens = rec.tokens;
     this.record(w);
@@ -105,6 +125,7 @@ export class AgentManager {
     this.store.remove(agentId);
     this.parent.delete(agentId);
     this.account.delete(agentId);
+    this.perms.delete(agentId);
     this.emit({ type: "agent_removed", agentId });
   }
 
@@ -117,6 +138,7 @@ export class AgentManager {
       tokens: w.tokens,
       parentId: this.parent.get(w.agentId) ?? null,
       account: this.account.get(w.agentId) ?? "default",
+      permissionMode: this.perms.get(w.agentId)?.permissionMode,
     }));
     const liveIds = new Set(this.workers.keys());
     const ended: AgentView[] = this.store
@@ -130,6 +152,7 @@ export class AgentManager {
         tokens: r.tokens,
         parentId: r.parentId,
         account: r.account ?? "default",
+        permissionMode: r.perms?.permissionMode,
       }));
     return [...live, ...ended];
   }

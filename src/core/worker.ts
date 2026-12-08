@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentStatus, ClientEvent, SdkClientLike } from "./events.js";
+import type { AgentEvent, AgentStatus, ClientEvent, PermissionDecision, SdkClientLike } from "./events.js";
 
 export class AgentBusy extends Error {}
 
@@ -6,6 +6,7 @@ export class Worker {
   status: AgentStatus = "starting";
   costUsd = 0;
   tokens = 0;
+  private pending = new Map<string, (r: PermissionDecision) => void>();
 
   constructor(
     public agentId: string,
@@ -36,8 +37,30 @@ export class Worker {
   }
 
   async stop(): Promise<void> {
+    this.clearPending();
     await this.client.interrupt();
     this.setStatus("ended");
+  }
+
+  // SDK hỏi quyền dùng tool: đổi sang chờ duyệt, phát request, treo tới khi decide().
+  canUseTool(toolName: string, input: Record<string, unknown>, meta: { requestId: string; title: string }): Promise<PermissionDecision> {
+    this.setStatus("waiting_approval");
+    this.emit({ type: "permission_request", agentId: this.agentId, requestId: meta.requestId, toolName, title: meta.title, input });
+    return new Promise((resolve) => this.pending.set(meta.requestId, resolve));
+  }
+
+  decide(requestId: string, allow: boolean, message?: string): void {
+    const resolve = this.pending.get(requestId);
+    if (!resolve) return;
+    this.pending.delete(requestId);
+    this.setStatus("working");
+    resolve(allow ? { behavior: "allow" } : { behavior: "deny", message: message ?? "Người dùng từ chối" });
+  }
+
+  // Dừng/lỗi khi còn request treo: trả deny để SDK không kẹt chờ.
+  private clearPending(): void {
+    for (const resolve of this.pending.values()) resolve({ behavior: "deny", message: "Agent dừng" });
+    this.pending.clear();
   }
 
   private async run(): Promise<void> {
@@ -70,6 +93,7 @@ export class Worker {
   }
 
   private fail(e: Error): void {
+    this.clearPending();
     this.setStatus("error");
     this.emit({ type: "error", agentId: this.agentId, message: e.message });
   }

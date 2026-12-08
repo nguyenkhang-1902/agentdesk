@@ -1,8 +1,9 @@
-import type { AgentEvent, AgentView, AccountView } from "../core/events";
+import type { AgentEvent, AgentView, AccountView, AgentPerms } from "../core/events";
 declare global {
   interface Window {
     agentdesk: {
-      create(task: string, account: string, model?: string, cwd?: string): Promise<string>;
+      create(task: string, account: string, model?: string, cwd?: string, perms?: AgentPerms): Promise<string>;
+      decide(id: string, requestId: string, allow: boolean, message?: string): Promise<void>;
       accounts: {
         list(): Promise<AccountView[]>;
         create(name: string): Promise<void>;

@@ -17,7 +17,7 @@ export function App(): JSX.Element {
   return (
     <div className="app">
       <Sidebar state={state} dispatch={dispatch} />
-      <Conversation state={state} />
+      <Conversation state={state} dispatch={dispatch} />
     </div>
   );
 }

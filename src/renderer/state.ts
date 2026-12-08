@@ -4,6 +4,7 @@ export type Block =
   | { kind: "text"; text: string }
   | { kind: "tool_use"; name: string; input: unknown }
   | { kind: "tool_result"; content: string; isError: boolean }
+  | { kind: "permission"; requestId: string; toolName: string; title: string; input: unknown; decided?: "allow" | "deny" }
   | { kind: "result"; subtype: string; costUsd: number; inputTokens: number; outputTokens: number }
   | { kind: "error"; message: string };
 
@@ -21,6 +22,7 @@ export type Action =
   | { type: "event"; event: AgentEvent }
   | { type: "setAgents"; agents: AgentView[] }
   | { type: "setAccounts"; accounts: AccountView[] }
+  | { type: "decide"; agentId: string; requestId: string; allow: boolean }
   | { type: "select"; id: string | null };
 
 function push(state: UiState, id: string, block: Block): Record<string, Block[]> {
@@ -34,6 +36,14 @@ function viewFrom(e: Extract<AgentEvent, { type: "agent_created" }>): AgentView 
 export function reduce(state: UiState, action: Action): UiState {
   if (action.type === "select") return { ...state, selectedId: action.id };
   if (action.type === "setAccounts") return { ...state, accounts: action.accounts };
+  if (action.type === "decide") {
+    const t = state.transcripts[action.agentId];
+    if (!t) return state;
+    const next = t.map((b) =>
+      b.kind === "permission" && b.requestId === action.requestId ? { ...b, decided: action.allow ? ("allow" as const) : ("deny" as const) } : b,
+    );
+    return { ...state, transcripts: { ...state.transcripts, [action.agentId]: next } };
+  }
   if (action.type === "setAgents") {
     const agents: Record<string, AgentView> = {};
     const order: string[] = [];
@@ -83,6 +93,8 @@ export function reduce(state: UiState, action: Action): UiState {
       return { ...state, transcripts: push(state, e.agentId, { kind: "tool_use", name: e.name, input: e.input }) };
     case "tool_result":
       return { ...state, transcripts: push(state, e.agentId, { kind: "tool_result", content: e.content, isError: e.isError }) };
+    case "permission_request":
+      return { ...state, transcripts: push(state, e.agentId, { kind: "permission", requestId: e.requestId, toolName: e.toolName, title: e.title, input: e.input }) };
     case "error":
       return { ...state, transcripts: push(state, e.agentId, { kind: "error", message: e.message }) };
     case "result": {

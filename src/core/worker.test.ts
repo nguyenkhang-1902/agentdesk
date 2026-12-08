@@ -92,4 +92,34 @@ describe("Worker", () => {
     await run;
     expect(w.status).toBe("ended");
   });
+
+  it("canUseTool emits a request, waits, then decide(allow) resolves it", async () => {
+    const c = new FakeClient();
+    const events: AgentEvent[] = [];
+    const w = new Worker("a1", "task", c, (e) => events.push(e));
+    const p = w.canUseTool("Bash", { cmd: "ls" }, { requestId: "r1", title: "Chạy ls" });
+    expect(w.status).toBe("waiting_approval");
+    expect(events).toContainEqual({ type: "permission_request", agentId: "a1", requestId: "r1", toolName: "Bash", title: "Chạy ls", input: { cmd: "ls" } });
+    w.decide("r1", true);
+    await expect(p).resolves.toEqual({ behavior: "allow" });
+    expect(w.status).toBe("working");
+  });
+
+  it("decide(deny) resolves with a deny message", async () => {
+    const c = new FakeClient();
+    const w = new Worker("a1", "task", c, () => {});
+    const p = w.canUseTool("Bash", {}, { requestId: "r1", title: "x" });
+    w.decide("r1", false, "không");
+    await expect(p).resolves.toEqual({ behavior: "deny", message: "không" });
+  });
+
+  it("stop() denies any pending permission so the sdk is not stuck", async () => {
+    const c = new FakeClient();
+    const w = new Worker("a1", "task", c, () => {});
+    const run = w.start();
+    const p = w.canUseTool("Bash", {}, { requestId: "r1", title: "x" });
+    await w.stop();
+    await run;
+    await expect(p).resolves.toEqual({ behavior: "deny", message: "Agent dừng" });
+  });
 });

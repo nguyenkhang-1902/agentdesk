@@ -49,6 +49,15 @@ describe("reduce", () => {
     expect(s.transcripts["a"]).toContainEqual({ kind: "tool_result", content: "out", isError: false });
   });
 
+  it("permission_request đẩy block, decide đánh dấu đã xử", () => {
+    let s = reduce(initialState, ev(created("a")));
+    s = reduce(s, ev({ type: "permission_request", agentId: "a", requestId: "r1", toolName: "Bash", title: "Chạy ls", input: { cmd: "ls" } }));
+    expect(s.transcripts["a"]).toContainEqual({ kind: "permission", requestId: "r1", toolName: "Bash", title: "Chạy ls", input: { cmd: "ls" } });
+    s = reduce(s, { type: "decide", agentId: "a", requestId: "r1", allow: true });
+    const block = s.transcripts["a"].find((b) => b.kind === "permission")!;
+    expect(block).toMatchObject({ decided: "allow" });
+  });
+
   it("agent_removed bỏ chọn và dồn selection", () => {
     let s: UiState = reduce(initialState, ev(created("a")));
     s = reduce(s, ev({ type: "agent_removed", agentId: "a" }));

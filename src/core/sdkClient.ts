@@ -112,6 +112,22 @@ export class SdkClient implements SdkClientLike {
     if (this.opts.forkSession) options.forkSession = true;
     if (this.opts.cwd) options.cwd = this.opts.cwd;
     if (this.opts.model) options.model = this.opts.model;
+    if (this.opts.permissionMode) {
+      options.permissionMode = this.opts.permissionMode;
+      if (this.opts.permissionMode === "bypassPermissions") options.allowDangerouslySkipPermissions = true;
+    }
+    if (this.opts.allowedTools?.length) options.allowedTools = this.opts.allowedTools;
+    if (this.opts.disallowedTools?.length) options.disallowedTools = this.opts.disallowedTools;
+    if (this.opts.skills) {
+      options.skills = this.opts.skills;
+      // settingSources phải có để CLI tìm thấy SKILL.md trên đĩa; thiếu thì skills rỗng.
+      options.settingSources = ["user", "project", "local"];
+    }
+    if (this.opts.canUseTool) {
+      const cb = this.opts.canUseTool;
+      options.canUseTool = (toolName: string, input: Record<string, unknown>, meta: any) =>
+        cb(toolName, input, { requestId: meta?.requestId ?? "", title: meta?.title ?? toolName });
+    }
     if (!this.queryFn) {
       const bin = resolveClaudeBinary();
       if (bin) options.pathToClaudeCodeExecutable = bin;

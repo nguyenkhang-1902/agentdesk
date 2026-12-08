@@ -90,6 +90,42 @@ describe("SdkClient env", () => {
   });
 });
 
+describe("SdkClient permission options", () => {
+  async function optionsOf(opts: any) {
+    let seen: any;
+    const qf = (args: any) => {
+      seen = args.options;
+      return (async function* () {})();
+    };
+    const c = new SdkClient(opts, qf as any);
+    for await (const _ of c.events()) void _;
+    return seen;
+  }
+
+  it("passes permissionMode, allow/deny lists and skills (with settingSources)", async () => {
+    const o = await optionsOf({ permissionMode: "acceptEdits", allowedTools: ["Read"], disallowedTools: ["Bash"], skills: "all" });
+    expect(o.permissionMode).toBe("acceptEdits");
+    expect(o.allowedTools).toEqual(["Read"]);
+    expect(o.disallowedTools).toEqual(["Bash"]);
+    expect(o.skills).toBe("all");
+    expect(o.settingSources).toEqual(["user", "project", "local"]);
+    expect(o.allowDangerouslySkipPermissions).toBeUndefined();
+  });
+
+  it("sets allowDangerouslySkipPermissions for bypass mode", async () => {
+    const o = await optionsOf({ permissionMode: "bypassPermissions" });
+    expect(o.allowDangerouslySkipPermissions).toBe(true);
+  });
+
+  it("wraps canUseTool and forwards requestId/title", async () => {
+    const calls: any[] = [];
+    const o = await optionsOf({ canUseTool: async (t: string, i: any, m: any) => { calls.push([t, i, m]); return { behavior: "allow" }; } });
+    const res = await o.canUseTool("Bash", { cmd: "ls" }, { requestId: "r1", title: "Chạy ls" });
+    expect(res).toEqual({ behavior: "allow" });
+    expect(calls[0]).toEqual(["Bash", { cmd: "ls" }, { requestId: "r1", title: "Chạy ls" }]);
+  });
+});
+
 describe("flattenToolResult", () => {
   it("passes a string through", () => {
     expect(flattenToolResult({ tool_use_id: "t", content: "x" })).toEqual({ toolUseId: "t", content: "x", isError: false });

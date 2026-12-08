@@ -8,7 +8,7 @@ import { EventBus } from "../core/eventBus.js";
 import { SdkClient } from "../core/sdkClient.js";
 import { UsageStore } from "../core/usageStore.js";
 import { readTier } from "../core/tier.js";
-import type { AgentEvent } from "../core/events.js";
+import type { AgentEvent, AgentPerms } from "../core/events.js";
 
 let manager: AgentManager;
 
@@ -30,7 +30,8 @@ function setupCore(): void {
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send("agent:event", e);
   });
 
-  ipcMain.handle("agent:create", (_e, task: string, account: string, model?: string, cwd?: string) => manager.create(task, account, model, cwd));
+  ipcMain.handle("agent:create", (_e, task: string, account: string, model?: string, cwd?: string, perms?: AgentPerms) => manager.create(task, account, model, cwd, perms));
+  ipcMain.handle("agent:decide", (_e, id: string, requestId: string, allow: boolean, message?: string) => manager.decide(id, requestId, allow, message));
   ipcMain.handle("accounts:list", () =>
     profiles.list().map((a) => ({ name: a.name, loggedIn: a.loggedIn, tier: readTier(profiles.dirOf(a.name)), weeklyTokens: usage.thisWeek(a.name) })),
   );
