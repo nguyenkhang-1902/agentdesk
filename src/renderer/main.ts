@@ -17,7 +17,7 @@ function render(views: AgentView[]): void {
     const card = document.createElement("div");
     card.style.cssText = "border:1px solid #ccc;margin:8px;padding:8px";
     card.dataset.id = v.agentId;
-    const line = `${v.agentId.slice(0, 6)} · ${v.status} · $${v.costUsd.toFixed(4)} · ${v.tokens} tok${v.parentId ? " · fork" : ""}`;
+    const line = `${v.agentId.slice(0, 6)} · ${escapeHtml(v.account)} · ${v.status} · $${v.costUsd.toFixed(4)} · ${v.tokens} tok${v.parentId ? " · fork" : ""}`;
     card.innerHTML = `<b>${escapeHtml(v.task)}</b><br><small>${line}</small>
       <pre class="log" style="max-height:120px;overflow:auto;background:#f6f6f6">${escapeHtml((logs.get(v.agentId) ?? []).join(""))}</pre>
       ${statusButtons(v)}`;
@@ -71,11 +71,56 @@ document.getElementById("create")!.addEventListener("click", async () => {
   if (!task) return;
   taskInput.value = "";
   try {
-    await window.agentdesk.create(task);
+    await window.agentdesk.create(task, accountSel.value || "default");
   } catch (err) {
     alert((err as Error).message);
   }
   await refresh();
 });
 
+const accountSel = document.getElementById("account") as HTMLSelectElement;
+const accountList = document.getElementById("accountList")!;
+
+async function refreshAccounts(): Promise<void> {
+  const accs = await window.agentdesk.accounts.list();
+  const cur = accountSel.value;
+  accountSel.innerHTML = accs
+    .map((a) => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}${a.loggedIn ? "" : " (chưa login)"}</option>`)
+    .join("");
+  if (accs.some((a) => a.name === cur)) accountSel.value = cur;
+  accountList.innerHTML = accs
+    .map(
+      (a) => `<div data-acc="${escapeHtml(a.name)}">${escapeHtml(a.name)} · ${a.loggedIn ? "đã login" : "chưa login"}
+      <button data-act="login">Lệnh login</button>${a.name === "default" ? "" : `<button data-act="del">Xoá</button>`}</div>`,
+    )
+    .join("");
+}
+
+accountList.addEventListener("click", async (ev) => {
+  const btn = (ev.target as HTMLElement).closest("button");
+  if (!btn) return;
+  const name = (btn.closest("[data-acc]") as HTMLElement).dataset.acc!;
+  try {
+    if (btn.dataset.act === "login") alert(await window.agentdesk.accounts.loginHint(name));
+    else if (btn.dataset.act === "del") await window.agentdesk.accounts.delete(name);
+  } catch (err) {
+    alert((err as Error).message);
+  }
+  await refreshAccounts();
+});
+
+document.getElementById("addAccount")!.addEventListener("click", async () => {
+  const el = document.getElementById("newAccount") as HTMLInputElement;
+  const name = el.value.trim();
+  if (!name) return;
+  try {
+    await window.agentdesk.accounts.create(name);
+    el.value = "";
+  } catch (err) {
+    alert((err as Error).message);
+  }
+  await refreshAccounts();
+});
+
 void refresh();
+void refreshAccounts();
