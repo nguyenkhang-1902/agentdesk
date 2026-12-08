@@ -54,6 +54,8 @@ export class Worker {
       this.emit({ type: "text", agentId: this.agentId, text: ev.text });
     } else if (ev.type === "tool_use") {
       this.emit({ type: "tool_use", agentId: this.agentId, name: ev.name, input: ev.input });
+    } else if (ev.type === "tool_result") {
+      this.emit({ type: "tool_result", agentId: this.agentId, toolUseId: ev.toolUseId, content: ev.content, isError: ev.isError });
     } else if (ev.type === "result") {
       this.emit({ type: "result", agentId: this.agentId, subtype: ev.subtype, costUsd: ev.costUsd, inputTokens: ev.inputTokens, outputTokens: ev.outputTokens });
       if (ev.subtype === "success") {

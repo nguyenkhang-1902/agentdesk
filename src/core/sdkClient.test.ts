@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { SdkClient, resolveClaudeBinary, asarToUnpacked, type ClientEvent } from "./sdkClient.js";
+import { SdkClient, resolveClaudeBinary, asarToUnpacked, flattenToolResult, type ClientEvent } from "./sdkClient.js";
 
 function fakeQueryFn(messages: any[]) {
   let interrupted = false;
@@ -36,6 +36,17 @@ describe("SdkClient.events", () => {
       { type: "result", subtype: "success", costUsd: 0.2, inputTokens: 15, outputTokens: 7 },
     ]);
     expect(c.sessionId).toBe("sess-1");
+  });
+
+  it("maps tool_result from a user message", async () => {
+    const msgs = [
+      { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "out", is_error: false }] } },
+    ];
+    const c = new SdkClient({}, fakeQueryFn(msgs) as any);
+    const out: ClientEvent[] = [];
+    c.query("go");
+    for await (const e of c.events()) out.push(e);
+    expect(out).toEqual([{ type: "tool_result", toolUseId: "t1", content: "out", isError: false }]);
   });
 
   it("interrupt stops the stream", async () => {
@@ -76,6 +87,19 @@ describe("SdkClient env", () => {
     const before = process.env.CLAUDE_CONFIG_DIR;
     const env = await envOf({});
     expect(env.CLAUDE_CONFIG_DIR).toBe(before);
+  });
+});
+
+describe("flattenToolResult", () => {
+  it("passes a string through", () => {
+    expect(flattenToolResult({ tool_use_id: "t", content: "x" })).toEqual({ toolUseId: "t", content: "x", isError: false });
+  });
+  it("joins text blocks with newlines", () => {
+    const b = { tool_use_id: "t", content: [{ type: "text", text: "a" }, { type: "text", text: "b" }] };
+    expect(flattenToolResult(b).content).toBe("a\nb");
+  });
+  it("reads is_error", () => {
+    expect(flattenToolResult({ content: "x", is_error: true }).isError).toBe(true);
   });
 });
 

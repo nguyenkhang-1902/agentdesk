@@ -6,6 +6,7 @@ export type AgentEvent =
   | { type: "status_change"; agentId: string; status: AgentStatus }
   | { type: "text"; agentId: string; text: string }
   | { type: "tool_use"; agentId: string; name: string; input: unknown }
+  | { type: "tool_result"; agentId: string; toolUseId: string; content: string; isError: boolean }
   | { type: "result"; agentId: string; subtype: string; costUsd: number; inputTokens: number; outputTokens: number }
   | { type: "error"; agentId: string; message: string };
 
@@ -33,6 +34,7 @@ export interface AgentView {
 export type ClientEvent =
   | { type: "text"; text: string }
   | { type: "tool_use"; name: string; input: unknown }
+  | { type: "tool_result"; toolUseId: string; content: string; isError: boolean }
   | { type: "result"; subtype: string; costUsd: number; inputTokens: number; outputTokens: number };
 
 export interface SdkClientOptions {

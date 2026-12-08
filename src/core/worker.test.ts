@@ -71,6 +71,19 @@ describe("Worker", () => {
     expect(w.costUsd).toBe(0);
   });
 
+  it("forwards tool_result without accumulating cost/tokens", async () => {
+    const c = new FakeClient();
+    const events: AgentEvent[] = [];
+    const w = new Worker("a1", "task", c, (e) => events.push(e));
+    const run = w.start();
+    c.feed({ type: "tool_result", toolUseId: "t1", content: "hello", isError: false });
+    c.finish();
+    await run;
+    expect(events).toContainEqual({ type: "tool_result", agentId: "a1", toolUseId: "t1", content: "hello", isError: false });
+    expect(w.costUsd).toBe(0);
+    expect(w.tokens).toBe(0);
+  });
+
   it("stop() interrupts and sets ended", async () => {
     const c = new FakeClient();
     const w = new Worker("a1", "task", c, () => {});

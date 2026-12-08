@@ -4,6 +4,19 @@ import type { ClientEvent, SdkClientOptions, SdkClientLike } from "./events.js";
 
 export type { ClientEvent, SdkClientOptions, SdkClientLike } from "./events.js";
 
+// SDK đẩy kết quả tool về trong message role "user", block type "tool_result".
+// content có thể là string hoặc mảng block {type:"text",text}. Làm phẳng về string.
+export function flattenToolResult(block: any): { toolUseId: string; content: string; isError: boolean } {
+  const c = block?.content;
+  const content =
+    typeof c === "string"
+      ? c
+      : Array.isArray(c)
+        ? c.map((p: any) => (typeof p === "string" ? p : p?.text ?? "")).filter(Boolean).join("\n")
+        : "";
+  return { toolUseId: block?.tool_use_id ?? "", content, isError: block?.is_error ?? false };
+}
+
 // Hàng đợi push-được, là AsyncIterable<SDKUserMessage>: worker đẩy lượt, SDK đọc dần.
 class PushQueue<T> {
   private items: T[] = [];
@@ -112,6 +125,13 @@ export class SdkClient implements SdkClientLike {
         for (const block of msg.message?.content ?? []) {
           if (block?.type === "text") yield { type: "text", text: block.text };
           else if (block?.type === "tool_use") yield { type: "tool_use", name: block.name, input: block.input };
+        }
+      } else if (msg?.type === "user") {
+        for (const block of msg.message?.content ?? []) {
+          if (block?.type === "tool_result") {
+            const r = flattenToolResult(block);
+            yield { type: "tool_result", toolUseId: r.toolUseId, content: r.content, isError: r.isError };
+          }
         }
       } else if (msg?.type === "result") {
         if (msg.session_id) this.sessionId = msg.session_id;
