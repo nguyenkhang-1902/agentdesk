@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { resolveClaudeBinary } from "./sdkClient.js";
 
@@ -32,7 +32,9 @@ export class Profiles {
   }
 
   private save(): void {
-    writeFileSync(this.storePath, JSON.stringify(this.names_, null, 2));
+    const tmp = this.storePath + ".tmp"; // atomic: write then rename, như stateStore
+    writeFileSync(tmp, JSON.stringify(this.names_, null, 2));
+    renameSync(tmp, this.storePath);
   }
 
   names(): string[] {

@@ -16,9 +16,11 @@ function setupCore(): void {
   const store = new StateStore(join(userData, "state.json"));
   const accountsRoot = join(userData, "accounts");
   mkdirSync(accountsRoot, { recursive: true });
-  const devDefault = "D:\\Dev\\agentdesk\\login\\default";
-  const defaultDir = existsSync(devDefault) ? devDefault : join(accountsRoot, "default");
-  if (defaultDir !== devDefault) mkdirSync(defaultDir, { recursive: true });
+  // "default" account's config-dir: an existing login via AGENTDESK_DEFAULT_CONFIG_DIR
+  // (dev sets it to login/default to skip re-login), else userData/accounts/default.
+  const envDefault = process.env.AGENTDESK_DEFAULT_CONFIG_DIR;
+  const defaultDir = envDefault && existsSync(envDefault) ? envDefault : join(accountsRoot, "default");
+  mkdirSync(defaultDir, { recursive: true });
   const profiles = new Profiles(join(userData, "accounts.json"), accountsRoot, defaultDir);
   manager = new AgentManager((opts) => new SdkClient(opts), store, (e) => bus.emit(e), 3, (acc) => profiles.dirOf(acc));
   bus.on((e: AgentEvent) => {

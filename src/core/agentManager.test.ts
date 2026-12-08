@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { AgentManager, TooManyAgents } from "./agentManager.js";
@@ -105,6 +105,19 @@ describe("AgentManager", () => {
     const v = mgr.list().find((x) => x.agentId === id)!;
     expect(v.costUsd).toBeCloseTo(0.05);
     expect(v.tokens).toBe(5);
+  });
+
+  it("treats a legacy M1 record with no account field as 'default'", () => {
+    // state.json từ M1 cũ: record không có field account
+    writeFileSync(
+      path.join(dir, "state.json"),
+      JSON.stringify([{ agentId: "old1", task: "legacy", sessionId: "s", status: "ended", parentId: null, costUsd: 0, tokens: 0 }]),
+    );
+    const mgr3 = new AgentManager((opts) => new FakeClient(opts), store, () => {}, 3, (acc) => `/cfg/${acc}`);
+    const v = mgr3.list().find((x) => x.agentId === "old1")!;
+    expect(v.account).toBe("default");
+    mgr3.resume("old1"); // không được crash; account về default
+    expect(mgr3.list().find((x) => x.agentId === "old1")!.account).toBe("default");
   });
 
   it("threads the chosen account into configDir and remembers it for fork/resume", async () => {
