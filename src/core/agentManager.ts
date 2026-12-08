@@ -15,6 +15,7 @@ export class AgentManager {
     private emit: (e: AgentEvent) => void,
     private maxAgents = 3,
     private configDirFor: (account: string) => string = () => "",
+    private addUsage: (account: string, tokens: number) => void = () => {},
   ) {}
 
   private id(): string {
@@ -38,7 +39,11 @@ export class AgentManager {
     this.parent.set(agentId, parentId);
     this.account.set(agentId, account);
     const client = this.clientFactory({ resume: opts.resume, forkSession: opts.forkSession, cwd: opts.cwd, model: opts.model, configDir: this.configDirFor(account) || undefined });
-    const w = new Worker(agentId, task, client, this.emit, () => this.record(w));
+    const emit = (e: AgentEvent) => {
+      if (e.type === "result") this.addUsage(account, e.inputTokens + e.outputTokens);
+      this.emit(e);
+    };
+    const w = new Worker(agentId, task, client, emit, () => this.record(w));
     this.workers.set(agentId, w);
     void w.start();
     return w;

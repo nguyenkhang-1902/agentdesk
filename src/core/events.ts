@@ -52,4 +52,10 @@ export interface SdkClientLike {
 }
 
 export type ClientFactory = (opts: SdkClientOptions) => SdkClientLike;
+export interface AccountView {
+  name: string;
+  loggedIn: boolean;
+  tier: string | null;
+  weeklyTokens: number;
+}
 export type { AccountInfo } from "./profiles.js";

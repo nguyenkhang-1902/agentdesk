@@ -143,6 +143,21 @@ describe("AgentManager", () => {
     expect(seen.at(-1)).toBe("/cfg/work");
   });
 
+  it("adds account usage when an agent produces a result", async () => {
+    const added: Array<[string, number]> = [];
+    const mgr2 = new AgentManager(
+      (opts) => new FakeClient(opts),
+      store,
+      () => {},
+      3,
+      () => "/cfg",
+      (acc: string, tok: number) => added.push([acc, tok]),
+    );
+    mgr2.create("t", "work");
+    await tick();
+    expect(added).toContainEqual(["work", 5]);
+  });
+
   it("clear refuses a live agent; list mixes live and ended", async () => {
     const live = mgr.create("live", "default");
     const gone = mgr.create("gone", "default");

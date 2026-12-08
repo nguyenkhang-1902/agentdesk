@@ -6,6 +6,8 @@ import { AgentManager } from "../core/agentManager.js";
 import { StateStore } from "../core/stateStore.js";
 import { EventBus } from "../core/eventBus.js";
 import { SdkClient } from "../core/sdkClient.js";
+import { UsageStore } from "../core/usageStore.js";
+import { readTier } from "../core/tier.js";
 import type { AgentEvent } from "../core/events.js";
 
 let manager: AgentManager;
@@ -22,13 +24,17 @@ function setupCore(): void {
   const defaultDir = envDefault && existsSync(envDefault) ? envDefault : join(accountsRoot, "default");
   mkdirSync(defaultDir, { recursive: true });
   const profiles = new Profiles(join(userData, "accounts.json"), accountsRoot, defaultDir);
-  manager = new AgentManager((opts) => new SdkClient(opts), store, (e) => bus.emit(e), 3, (acc) => profiles.dirOf(acc));
+  const usage = new UsageStore(join(userData, "usage.json"));
+  manager = new AgentManager((opts) => new SdkClient(opts), store, (e) => bus.emit(e), 3, (acc) => profiles.dirOf(acc), (acc, tok) => usage.add(acc, tok));
   bus.on((e: AgentEvent) => {
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send("agent:event", e);
   });
 
   ipcMain.handle("agent:create", (_e, task: string, account: string, model?: string, cwd?: string) => manager.create(task, account, model, cwd));
-  ipcMain.handle("accounts:list", () => profiles.list());
+  ipcMain.handle("accounts:list", () =>
+    profiles.list().map((a) => ({ name: a.name, loggedIn: a.loggedIn, tier: readTier(profiles.dirOf(a.name)), weeklyTokens: usage.thisWeek(a.name) })),
+  );
+  ipcMain.handle("accounts:usageHint", (_e, name: string) => profiles.usageHint(name));
   ipcMain.handle("accounts:create", (_e, name: string) => profiles.create(name));
   ipcMain.handle("accounts:delete", (_e, name: string) => profiles.delete(name));
   ipcMain.handle("accounts:loginHint", (_e, name: string) => profiles.loginHint(name));
