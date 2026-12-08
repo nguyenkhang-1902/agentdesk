@@ -1,5 +1,7 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import { join } from "node:path";
+import { mkdirSync, existsSync } from "node:fs";
+import { Profiles } from "../core/profiles.js";
 import { AgentManager } from "../core/agentManager.js";
 import { StateStore } from "../core/stateStore.js";
 import { EventBus } from "../core/eventBus.js";
@@ -10,13 +12,24 @@ let manager: AgentManager;
 
 function setupCore(): void {
   const bus = new EventBus();
-  const store = new StateStore(join(app.getPath("userData"), "state.json"));
-  manager = new AgentManager((opts) => new SdkClient(opts), store, (e) => bus.emit(e));
+  const userData = app.getPath("userData");
+  const store = new StateStore(join(userData, "state.json"));
+  const accountsRoot = join(userData, "accounts");
+  mkdirSync(accountsRoot, { recursive: true });
+  const devDefault = "D:\\Dev\\agentdesk\\login\\default";
+  const defaultDir = existsSync(devDefault) ? devDefault : join(accountsRoot, "default");
+  if (defaultDir !== devDefault) mkdirSync(defaultDir, { recursive: true });
+  const profiles = new Profiles(join(userData, "accounts.json"), accountsRoot, defaultDir);
+  manager = new AgentManager((opts) => new SdkClient(opts), store, (e) => bus.emit(e), 3, (acc) => profiles.dirOf(acc));
   bus.on((e: AgentEvent) => {
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send("agent:event", e);
   });
 
-  ipcMain.handle("agent:create", (_e, task: string, model?: string, cwd?: string) => manager.create(task, model, cwd));
+  ipcMain.handle("agent:create", (_e, task: string, account: string, model?: string, cwd?: string) => manager.create(task, account, model, cwd));
+  ipcMain.handle("accounts:list", () => profiles.list());
+  ipcMain.handle("accounts:create", (_e, name: string) => profiles.create(name));
+  ipcMain.handle("accounts:delete", (_e, name: string) => profiles.delete(name));
+  ipcMain.handle("accounts:loginHint", (_e, name: string) => profiles.loginHint(name));
   ipcMain.handle("agent:stop", (_e, id: string) => manager.stop(id));
   ipcMain.handle("agent:send", (_e, id: string, text: string) => manager.send(id, text));
   ipcMain.handle("agent:fork", (_e, id: string, text: string) => manager.fork(id, text));
