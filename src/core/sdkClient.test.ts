@@ -51,6 +51,34 @@ describe("SdkClient.events", () => {
   });
 });
 
+describe("SdkClient env", () => {
+  async function envOf(opts: any) {
+    let seen: any;
+    const qf = (args: any) => {
+      seen = args.options.env;
+      return (async function* () {})();
+    };
+    const c = new SdkClient(opts, qf as any);
+    for await (const _ of c.events()) void _;
+    return seen;
+  }
+  it("configDir sets CLAUDE_CONFIG_DIR and keeps other process.env vars", async () => {
+    process.env.AGENTDESK_TEST_KEEP = "kept";
+    try {
+      const env = await envOf({ configDir: "/acc/work" });
+      expect(env.CLAUDE_CONFIG_DIR).toBe("/acc/work");
+      expect(env.AGENTDESK_TEST_KEEP).toBe("kept");
+    } finally {
+      delete process.env.AGENTDESK_TEST_KEEP;
+    }
+  });
+  it("no configDir leaves CLAUDE_CONFIG_DIR untouched", async () => {
+    const before = process.env.CLAUDE_CONFIG_DIR;
+    const env = await envOf({});
+    expect(env.CLAUDE_CONFIG_DIR).toBe(before);
+  });
+});
+
 describe("resolveClaudeBinary / asarToUnpacked", () => {
   it("finds the bundled claude binary on disk", () => {
     const bin = resolveClaudeBinary();
