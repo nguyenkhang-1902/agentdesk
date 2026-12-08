@@ -55,4 +55,12 @@ describe("Profiles", () => {
     expect(h).toContain("CLAUDE_CONFIG_DIR");
     expect(h).toContain(path.join(root, "work"));
   });
+
+  it("usageHint points at the account dir and mentions /usage", () => {
+    p.create("work");
+    const h = p.usageHint("work");
+    expect(h).toContain("CLAUDE_CONFIG_DIR");
+    expect(h).toContain(path.join(root, "work"));
+    expect(h).toContain("/usage");
+  });
 });

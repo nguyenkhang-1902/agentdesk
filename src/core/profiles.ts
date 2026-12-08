@@ -72,9 +72,17 @@ export class Profiles {
     return { CLAUDE_CONFIG_DIR: this.dirOf(name) };
   }
 
-  loginHint(name: string): string {
+  private hint(name: string, slash: string): string {
     const bin = resolveClaudeBinary();
     const cmd = bin ? `& "${bin}"` : "claude";
-    return `$env:CLAUDE_CONFIG_DIR="${this.dirOf(name)}"; ${cmd}   # rồi gõ /login`;
+    return `$env:CLAUDE_CONFIG_DIR="${this.dirOf(name)}"; ${cmd}   # rồi gõ ${slash}`;
+  }
+
+  loginHint(name: string): string {
+    return this.hint(name, "/login");
+  }
+
+  usageHint(name: string): string {
+    return this.hint(name, "/usage");
   }
 }
