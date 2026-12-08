@@ -30,16 +30,16 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 }
 
-// Lệnh login/usage dài: copy sẵn vào clipboard rồi hiện, vì text trong alert() không chọn/copy được.
+// Copy lệnh vào clipboard. KHÔNG để lệnh trong alert: nếu người dùng Ctrl+C trên hộp
+// thoại alert, Windows copy cả khung dialog và ghi đè clipboard -> dán vào PowerShell lỗi.
 async function showCmd(what: string, cmd: string): Promise<void> {
-  let copied = false;
   try {
     await navigator.clipboard.writeText(cmd);
-    copied = true;
+    alert(`${what}: đã COPY lệnh vào clipboard.\nMở PowerShell → Ctrl+V → Enter.\n(Đừng Ctrl+C ở hộp thoại này.)`);
   } catch {
-    /* clipboard bị chặn -> người dùng tự copy từ text dưới */
+    // clipboard bị chặn: đành hiện lệnh để tự copy
+    alert(`${what} — copy lệnh này vào PowerShell:\n\n${cmd}`);
   }
-  alert(`${what} — ${copied ? "đã COPY lệnh vào clipboard" : "copy lệnh dưới"}. Dán vào PowerShell:\n\n${cmd}`);
 }
 
 async function onAct(ev: Event, id: string): Promise<void> {
