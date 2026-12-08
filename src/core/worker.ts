@@ -8,6 +8,9 @@ export class Worker {
   tokens = 0;
   private pending = new Map<string, (r: PermissionDecision) => void>();
   private stopping = false;
+  // Gom chữ trả lời của 1 lượt để trưởng/đồng đội nhận kết quả (tính năng đội M6).
+  private turnBuf = "";
+  private turnResolve: ((text: string) => void) | null = null;
 
   constructor(
     public agentId: string,
@@ -26,6 +29,32 @@ export class Worker {
     this.setStatus("working");
     this.client.query(this.task);
     await this.run();
+  }
+
+  // Thợ mới: chạy việc được giao, chờ xong lượt đầu rồi trả chữ trả lời về cho trưởng.
+  startAndWait(): Promise<string> {
+    const p = this.captureTurn();
+    void this.start();
+    return p;
+  }
+
+  // Nhờ agent đang chờ-nhập làm 1 việc, chờ trả lời (đồng đội nhắn nhau).
+  async ask(text: string): Promise<string> {
+    const p = this.captureTurn();
+    await this.send(text); // ném AgentBusy nếu đang bận
+    return p;
+  }
+
+  private captureTurn(): Promise<string> {
+    this.turnBuf = "";
+    return new Promise((resolve) => (this.turnResolve = resolve));
+  }
+
+  private resolveTurn(text: string): void {
+    const r = this.turnResolve;
+    if (!r) return;
+    this.turnResolve = null;
+    r(text);
   }
 
   async send(text: string): Promise<void> {
@@ -80,6 +109,7 @@ export class Worker {
     if (this.stopping) return; // đang Dừng: bỏ qua event đuôi để không tô đỏ "error"
     if (ev.type === "text") {
       if (this.status !== "working") this.setStatus("working");
+      this.turnBuf += ev.text;
       this.emit({ type: "text", agentId: this.agentId, text: ev.text });
     } else if (ev.type === "tool_use") {
       this.emit({ type: "tool_use", agentId: this.agentId, name: ev.name, input: ev.input });
@@ -95,6 +125,7 @@ export class Worker {
         this.setStatus("error");
       }
       this.persist?.(this.client.sessionId, this.status);
+      this.resolveTurn(this.turnBuf); // lượt xong → trả chữ cho người đang chờ (nếu có)
     }
   }
 
@@ -103,5 +134,6 @@ export class Worker {
     this.clearPending();
     this.setStatus("error");
     this.emit({ type: "error", agentId: this.agentId, message: e.message });
+    this.resolveTurn(this.turnBuf || `Lỗi: ${e.message}`); // không treo người đang chờ
   }
 }

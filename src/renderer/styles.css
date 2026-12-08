@@ -22,6 +22,7 @@ button { cursor: pointer; }
 .badge.waiting_approval { background: #e8900c; }
 .badge.error { background: #d33; }
 .badge.ended { background: #666; }
+.rolebadge { background: #6a3; color: #fff; padding: 0 6px; border-radius: 8px; font-size: 11px; }
 
 .composer .advanced { font-size: 12px; }
 .composer .advanced input { width: 100%; margin-top: 4px; }

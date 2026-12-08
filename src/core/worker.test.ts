@@ -93,6 +93,30 @@ describe("Worker", () => {
     expect(w.status).toBe("ended");
   });
 
+  it("startAndWait collects the turn text and resolves on result", async () => {
+    const c = new FakeClient();
+    const w = new Worker("a1", "task", c, () => {});
+    const p = w.startAndWait();
+    c.feed({ type: "text", text: "ket " });
+    c.feed({ type: "text", text: "qua" });
+    c.feed({ type: "result", subtype: "success", costUsd: 0, inputTokens: 1, outputTokens: 1 });
+    await expect(p).resolves.toBe("ket qua");
+  });
+
+  it("ask sends to a waiting agent and returns its reply", async () => {
+    const c = new FakeClient();
+    const w = new Worker("a1", "task", c, () => {});
+    const run = w.start();
+    c.feed({ type: "result", subtype: "success", costUsd: 0, inputTokens: 1, outputTokens: 1 });
+    await new Promise((r) => setTimeout(r, 0)); // để worker xử result -> waiting_input
+    const p = w.ask("hỏi");
+    c.feed({ type: "text", text: "đáp" });
+    c.feed({ type: "result", subtype: "success", costUsd: 0, inputTokens: 1, outputTokens: 1 });
+    await expect(p).resolves.toBe("đáp");
+    c.finish();
+    await run;
+  });
+
   it("stop() swallows a trailing error result so status stays ended", async () => {
     // Client phát 1 result lỗi SAU khi interrupt (như SDK cắt lượt giữa chừng).
     class LateErr implements SdkClientLike {

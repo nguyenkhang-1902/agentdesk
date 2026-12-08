@@ -17,6 +17,11 @@ describe("reduce", () => {
     expect(s.agents["a"].account).toBe("work");
   });
 
+  it("agent_created mang team/role/name vào view", () => {
+    const s = reduce(initialState, ev({ type: "agent_created", agentId: "a", task: "T", account: "work", parentId: null, team: "T1", role: "lead", name: "sếp" }));
+    expect(s.agents["a"]).toMatchObject({ team: "T1", role: "lead", name: "sếp" });
+  });
+
   it("gộp text delta liên tiếp vào 1 block", () => {
     let s = reduce(initialState, ev(created("a")));
     s = reduce(s, ev({ type: "text", agentId: "a", text: "Hel" }));

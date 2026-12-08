@@ -1,8 +1,14 @@
 import { useState } from "react";
 import type { Dispatch } from "react";
 import type { UiState, Action } from "./state";
-import type { AgentPerms, PermissionMode } from "../core/events";
+import type { AgentPerms, PermissionMode, AgentRole } from "../core/events";
 import { Accounts } from "./Accounts";
+
+const ROLES: { value: AgentRole; label: string }[] = [
+  { value: "solo", label: "Đơn lẻ" },
+  { value: "lead", label: "Trưởng nhóm" },
+  { value: "member", label: "Thành viên nhóm" },
+];
 
 const MODES: { value: PermissionMode; label: string }[] = [
   { value: "default", label: "Hỏi từng việc" },
@@ -25,6 +31,9 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
   const [allowStr, setAllowStr] = useState("");
   const [denyStr, setDenyStr] = useState("");
   const [skillsStr, setSkillsStr] = useState("");
+  const [role, setRole] = useState<AgentRole>("solo");
+  const [team, setTeam] = useState("");
+  const [name, setName] = useState("");
   const [err, setErr] = useState("");
 
   const accounts = state.accounts.length ? state.accounts.map((a) => a.name) : ["default"];
@@ -39,8 +48,9 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
       disallowedTools: parseList(denyStr),
       skills: skillsStr.trim().toLowerCase() === "all" ? "all" : parseList(skillsStr),
     };
+    const meta = role === "solo" ? {} : { team: team.trim() || "nhóm", role, name: name.trim() || undefined };
     try {
-      await window.agentdesk.create(task.trim(), chosen, model || undefined, undefined, perms);
+      await window.agentdesk.create(task.trim(), chosen, model || undefined, undefined, perms, meta);
       setTask("");
       setErr("");
     } catch (e) {
@@ -73,6 +83,19 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
             </option>
           ))}
         </select>
+        <select value={role} onChange={(e) => setRole(e.target.value as AgentRole)}>
+          {ROLES.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+        {role !== "solo" && (
+          <div className="row">
+            <input value={team} onChange={(e) => setTeam(e.target.value)} placeholder="tên nhóm" />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="tên agent (để đồng đội gọi)" />
+          </div>
+        )}
         <details className="advanced">
           <summary>Nâng cao</summary>
           <input value={allowStr} onChange={(e) => setAllowStr(e.target.value)} placeholder="luôn cho (Read, Grep…)" />
@@ -87,13 +110,14 @@ export function Sidebar({ state, dispatch }: { state: UiState; dispatch: Dispatc
           const a = state.agents[id];
           return (
             <li key={id} className={id === state.selectedId ? "sel" : ""} onClick={() => dispatch({ type: "select", id })}>
-              <div className="task">{a.task}</div>
+              <div className="task">{a.name ? `${a.name}: ${a.task}` : a.task}</div>
               <div className="meta">
                 <span className={"badge " + a.status}>{a.status}</span>
+                {a.role && a.role !== "solo" && <span className="rolebadge">{a.role === "lead" ? "trưởng" : "thợ"}{a.team ? `·${a.team}` : ""}</span>}
                 <span>{a.account}</span>
                 <span>${a.costUsd.toFixed(4)}</span>
                 <span>{a.tokens} tok</span>
-                {a.parentId && <span>fork</span>}
+                {a.parentId && <span>↳</span>}
               </div>
             </li>
           );

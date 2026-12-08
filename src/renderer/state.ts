@@ -30,7 +30,7 @@ function push(state: UiState, id: string, block: Block): Record<string, Block[]>
 }
 
 function viewFrom(e: Extract<AgentEvent, { type: "agent_created" }>): AgentView {
-  return { agentId: e.agentId, task: e.task, status: "starting", costUsd: 0, tokens: 0, parentId: e.parentId ?? null, account: e.account };
+  return { agentId: e.agentId, task: e.task, status: "starting", costUsd: 0, tokens: 0, parentId: e.parentId ?? null, account: e.account, team: e.team, role: e.role, name: e.name };
 }
 
 export function reduce(state: UiState, action: Action): UiState {

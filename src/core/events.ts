@@ -1,5 +1,7 @@
 export type AgentStatus = "starting" | "working" | "waiting_input" | "waiting_approval" | "error" | "ended";
 
+export type AgentRole = "solo" | "lead" | "member";
+
 export type PermissionMode = "default" | "acceptEdits" | "bypassPermissions" | "plan";
 export type PermissionDecision = { behavior: "allow" } | { behavior: "deny"; message?: string };
 
@@ -11,7 +13,7 @@ export interface AgentPerms {
 }
 
 export type AgentEvent =
-  | { type: "agent_created"; agentId: string; task: string; account: string; parentId?: string | null }
+  | { type: "agent_created"; agentId: string; task: string; account: string; parentId?: string | null; team?: string; role?: AgentRole; name?: string }
   | { type: "agent_removed"; agentId: string }
   | { type: "status_change"; agentId: string; status: AgentStatus }
   | { type: "text"; agentId: string; text: string }
@@ -31,6 +33,9 @@ export interface AgentRecord {
   tokens: number;
   account: string;
   perms?: AgentPerms;
+  team?: string;
+  role?: AgentRole;
+  name?: string;
 }
 
 export interface AgentView {
@@ -42,6 +47,9 @@ export interface AgentView {
   parentId: string | null;
   account: string;
   permissionMode?: PermissionMode;
+  team?: string;
+  role?: AgentRole;
+  name?: string;
 }
 
 export type ClientEvent =
@@ -61,6 +69,11 @@ export interface SdkClientOptions {
   disallowedTools?: string[];
   skills?: string[] | "all";
   canUseTool?: (toolName: string, input: Record<string, unknown>, meta: { requestId: string; title: string }) => Promise<PermissionDecision>;
+  appendSystemPrompt?: string;
+  teamTools?: {
+    delegate?: (task: string, model?: string) => Promise<string>;
+    messageTeammate?: (teammate: string, message: string) => Promise<string>;
+  };
 }
 
 export interface SdkClientLike {

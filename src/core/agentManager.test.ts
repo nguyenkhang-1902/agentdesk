@@ -159,6 +159,68 @@ describe("AgentManager", () => {
     expect(factories.at(-1)!.permissionMode).toBe("acceptEdits"); // resume khôi phục từ record
   });
 
+  // Client tự đáp "chào" cho MỖI lượt input (cho phép hỏi nhiều lần, khác FakeClient 1-shot).
+  class EchoClient implements SdkClientLike {
+    sessionId: string | null = "s";
+    cwd?: string;
+    private buf: ClientEvent[] = [];
+    private resolve: (() => void) | null = null;
+    constructor(public opts: SdkClientOptions) {}
+    query(_t: string): void {
+      this.buf.push({ type: "text", text: "chào" }, { type: "result", subtype: "success", costUsd: 0, inputTokens: 1, outputTokens: 1 });
+      this.resolve?.();
+      this.resolve = null;
+    }
+    async *events(): AsyncGenerator<ClientEvent> {
+      while (true) {
+        while (this.buf.length) yield this.buf.shift()!;
+        await new Promise<void>((r) => (this.resolve = r));
+      }
+    }
+    async interrupt(): Promise<void> {}
+  }
+
+  it("delegate spawns a smaller-model member worker and returns its reply", async () => {
+    const seen: SdkClientOptions[] = [];
+    const mgr2 = new AgentManager(
+      (opts) => {
+        seen.push(opts);
+        return new EchoClient(opts);
+      },
+      store,
+      () => {},
+      8,
+      (a) => `/cfg/${a}`,
+    );
+    const leadId = mgr2.create("điều phối", "work", "opus", undefined, {}, { team: "T", role: "lead", name: "sếp" });
+    const reply = await mgr2.delegate(leadId, "làm việc A");
+    expect(reply).toBe("chào");
+    const worker = mgr2.list().find((v) => v.role === "member")!;
+    expect(worker.parentId).toBe(leadId);
+    expect(worker.team).toBe("T");
+    expect(seen.at(-1)!.model).toBe("sonnet"); // thợ dùng model nhỏ mặc định
+    // lead được cấp tool delegate (vai trưởng)
+    expect(typeof seen[0].teamTools?.delegate).toBe("function");
+  });
+
+  it("relayMessage asks a teammate by name and returns the reply; missing -> message", async () => {
+    const mgr2 = new AgentManager((opts) => new EchoClient(opts), store, () => {}, 8, (a) => `/cfg/${a}`);
+    const a = mgr2.create("vai A", "work", undefined, undefined, {}, { team: "T", role: "member", name: "an" });
+    mgr2.create("vai B", "work", undefined, undefined, {}, { team: "T", role: "member", name: "binh" });
+    await tick();
+    const reply = await mgr2.relayMessage(a, "binh", "giúp tôi");
+    expect(reply).toBe("chào");
+    const miss = await mgr2.relayMessage(a, "khongco", "x");
+    expect(miss).toContain("Không tìm thấy");
+  });
+
+  it("delegate refuses past the cap with a message, not a throw", async () => {
+    const mgr2 = new AgentManager((opts) => new EchoClient(opts), store, () => {}, 1, (a) => `/cfg/${a}`);
+    const leadId = mgr2.create("lead", "work", undefined, undefined, {}, { team: "T", role: "lead", name: "sep" });
+    const r = await mgr2.delegate(leadId, "việc");
+    expect(r).toContain("Đã đủ");
+  });
+
   it("adds account usage when an agent produces a result", async () => {
     const added: Array<[string, number]> = [];
     const mgr2 = new AgentManager(

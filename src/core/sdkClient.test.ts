@@ -117,6 +117,11 @@ describe("SdkClient permission options", () => {
     expect(o.allowDangerouslySkipPermissions).toBe(true);
   });
 
+  it("passes appendSystemPrompt through", async () => {
+    const o = await optionsOf({ appendSystemPrompt: "Bạn ở nhóm T." });
+    expect(o.appendSystemPrompt).toBe("Bạn ở nhóm T.");
+  });
+
   it("wraps canUseTool and forwards requestId/title", async () => {
     const calls: any[] = [];
     const o = await optionsOf({ canUseTool: async (t: string, i: any, m: any) => { calls.push([t, i, m]); return { behavior: "allow" }; } });

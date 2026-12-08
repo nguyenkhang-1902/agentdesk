@@ -56,9 +56,44 @@ export type QueryFn = (args: { prompt: AsyncIterable<any>; options?: any }) => A
 };
 
 // SDK ESM-only (sdk.mjs): nạp qua dynamic import() để không dính ERR_REQUIRE_ESM khi đóng gói.
+let sdkMod: any;
+async function loadSdk(): Promise<any> {
+  if (!sdkMod) sdkMod = await import("@anthropic-ai/claude-agent-sdk");
+  return sdkMod;
+}
 async function loadRealQuery(): Promise<QueryFn> {
-  const mod = await import("@anthropic-ai/claude-agent-sdk");
-  return mod.query as unknown as QueryFn;
+  return (await loadSdk()).query as unknown as QueryFn;
+}
+
+// Dựng "server tool trong tiến trình" cấp cho agent nhóm: delegate (trưởng giao thợ) và
+// message_teammate (nhắn đồng đội). Handler gọi callback do agentManager cấp.
+async function buildTeamServer(teamTools: NonNullable<SdkClientOptions["teamTools"]>): Promise<unknown> {
+  const { createSdkMcpServer, tool } = await loadSdk();
+  const { z } = await import("zod");
+  const tools = [];
+  if (teamTools.delegate) {
+    const delegate = teamTools.delegate;
+    tools.push(
+      tool(
+        "delegate",
+        "Giao 1 việc con cho 1 thợ (session con, model nhỏ hơn) và nhận lại kết quả của thợ.",
+        { task: z.string(), model: z.string().optional() },
+        async (args: { task: string; model?: string }) => ({ content: [{ type: "text", text: await delegate(args.task, args.model) }] }),
+      ),
+    );
+  }
+  if (teamTools.messageTeammate) {
+    const messageTeammate = teamTools.messageTeammate;
+    tools.push(
+      tool(
+        "message_teammate",
+        "Nhắn 1 đồng đội trong nhóm theo tên và nhận trả lời của họ.",
+        { teammate: z.string(), message: z.string() },
+        async (args: { teammate: string; message: string }) => ({ content: [{ type: "text", text: await messageTeammate(args.teammate, args.message) }] }),
+      ),
+    );
+  }
+  return createSdkMcpServer({ name: "team", tools });
 }
 
 // Binary Claude bọc theo nền tảng: dev=hoisted cạnh sdk; đóng gói=nested trong node_modules của sdk & trong app.asar.
@@ -129,9 +164,13 @@ export class SdkClient implements SdkClientLike {
       options.canUseTool = (toolName: string, input: Record<string, unknown>, meta: any) =>
         cb(toolName, input, { requestId: meta?.requestId ?? "", title: meta?.title ?? toolName });
     }
+    if (this.opts.appendSystemPrompt) options.appendSystemPrompt = this.opts.appendSystemPrompt;
     if (!this.queryFn) {
       const bin = resolveClaudeBinary();
       if (bin) options.pathToClaudeCodeExecutable = bin;
+      // Tool nội bộ của đội chỉ dựng được với SDK thật (cần createSdkMcpServer).
+      const tt = this.opts.teamTools;
+      if (tt && (tt.delegate || tt.messageTeammate)) options.mcpServers = { team: await buildTeamServer(tt) };
     }
     this.stream = queryFn({ prompt: this.queue, options }) as any;
 
