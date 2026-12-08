@@ -1,0 +1,51 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+button { cursor: pointer; }
+
+.app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+
+.sidebar { border-right: 1px solid #ddd; display: flex; flex-direction: column; overflow: auto; background: #fafafa; }
+.composer { padding: 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #eee; }
+.composer .row { display: flex; gap: 6px; }
+.composer textarea, .inputbar textarea { width: 100%; resize: vertical; font: inherit; }
+
+.roster { list-style: none; margin: 0; padding: 0; flex: 1; }
+.roster li { padding: 8px 10px; border-bottom: 1px solid #eee; cursor: pointer; }
+.roster li.sel { background: #e8f0fe; }
+.roster .task { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster .meta, .cmeta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #666; align-items: center; }
+
+.badge { padding: 0 6px; border-radius: 8px; color: #fff; font-size: 11px; }
+.badge.starting { background: #999; }
+.badge.working { background: #1a73e8; }
+.badge.waiting_input { background: #0a0; }
+.badge.error { background: #d33; }
+.badge.ended { background: #666; }
+
+.main { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.main.empty { align-items: center; justify-content: center; color: #888; }
+.chead { padding: 10px 14px; border-bottom: 1px solid #ddd; display: flex; flex-direction: column; gap: 4px; }
+.ctitle { font-weight: 700; }
+.cactions { display: flex; gap: 6px; }
+
+.transcript { flex: 1; overflow: auto; padding: 14px; }
+.msg { margin-bottom: 10px; }
+.msg pre { background: #f6f6f6; padding: 8px; border-radius: 6px; overflow-x: auto; }
+.msg code { background: #f0f0f0; padding: 0 3px; border-radius: 3px; }
+
+.tool { background: #f3f3f3; border: 1px solid #e3e3e3; border-radius: 6px; margin: 6px 0; }
+.tool.toolerr { background: #fdecea; border-color: #f5c6c2; }
+.toolhead { width: 100%; text-align: left; background: none; border: none; padding: 6px 8px; font-weight: 600; }
+.toolbody { margin: 0; padding: 0 8px 8px; white-space: pre-wrap; overflow-x: auto; font-size: 12px; }
+.resultline { color: #0a7; font-size: 12px; margin: 6px 0; }
+.errline, .err { color: #d33; font-size: 13px; }
+
+.inputbar { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid #ddd; }
+.inputbar textarea { flex: 1; }
+
+.accounts { padding: 10px; border-top: 1px solid #eee; }
+.accounts .addacc { display: flex; gap: 6px; margin: 6px 0; }
+.accounts ul { list-style: none; margin: 6px 0; padding: 0; }
+.accounts li { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; padding: 4px 0; }
+.accounts .an { font-weight: 600; }
+.accmsg { font-size: 12px; color: #555; margin-top: 4px; word-break: break-all; }

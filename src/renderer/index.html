@@ -1,22 +1,8 @@
 <!doctype html>
 <html>
-  <head><meta charset="utf-8" /><title>agentdesk M1</title></head>
+  <head><meta charset="utf-8" /><title>agentdesk</title></head>
   <body>
-    <h1>agentdesk — nhiều agent</h1>
-    <div>
-      <input id="task" placeholder="Giao việc cho agent mới…" style="width:48%" />
-      <select id="account"></select>
-      <button id="create">Tạo agent</button>
-    </div>
-    <details>
-      <summary>Accounts</summary>
-      <div>
-        <input id="newAccount" placeholder="tên account mới" />
-        <button id="addAccount">Thêm</button>
-      </div>
-      <div id="accountList"></div>
-    </details>
-    <div id="roster"></div>
-    <script type="module" src="./main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
   </body>
 </html>
