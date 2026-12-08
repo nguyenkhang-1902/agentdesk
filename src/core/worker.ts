@@ -7,6 +7,7 @@ export class Worker {
   costUsd = 0;
   tokens = 0;
   private pending = new Map<string, (r: PermissionDecision) => void>();
+  private stopping = false;
 
   constructor(
     public agentId: string,
@@ -37,6 +38,7 @@ export class Worker {
   }
 
   async stop(): Promise<void> {
+    this.stopping = true; // nuốt mọi event đuôi (result lỗi / exception do cắt lượt)
     this.clearPending();
     await this.client.interrupt();
     this.setStatus("ended");
@@ -75,6 +77,7 @@ export class Worker {
   }
 
   private handle(ev: ClientEvent): void {
+    if (this.stopping) return; // đang Dừng: bỏ qua event đuôi để không tô đỏ "error"
     if (ev.type === "text") {
       if (this.status !== "working") this.setStatus("working");
       this.emit({ type: "text", agentId: this.agentId, text: ev.text });
@@ -96,6 +99,7 @@ export class Worker {
   }
 
   private fail(e: Error): void {
+    if (this.stopping) return; // exception do chính việc Dừng → không phải lỗi thật
     this.clearPending();
     this.setStatus("error");
     this.emit({ type: "error", agentId: this.agentId, message: e.message });

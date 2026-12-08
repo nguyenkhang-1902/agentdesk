@@ -93,6 +93,32 @@ describe("Worker", () => {
     expect(w.status).toBe("ended");
   });
 
+  it("stop() swallows a trailing error result so status stays ended", async () => {
+    // Client phát 1 result lỗi SAU khi interrupt (như SDK cắt lượt giữa chừng).
+    class LateErr implements SdkClientLike {
+      sessionId: string | null = "s";
+      cwd?: string;
+      private interrupted = false;
+      query(_t: string): void {}
+      async *events(): AsyncGenerator<ClientEvent> {
+        while (!this.interrupted) await new Promise((r) => setTimeout(r, 1));
+        yield { type: "result", subtype: "error_during_execution", costUsd: 0, inputTokens: 0, outputTokens: 0 };
+      }
+      async interrupt(): Promise<void> {
+        this.interrupted = true;
+      }
+    }
+    const c = new LateErr();
+    const events: AgentEvent[] = [];
+    const w = new Worker("a1", "task", c, (e) => events.push(e));
+    const run = w.start();
+    await w.stop();
+    await run;
+    expect(w.status).toBe("ended");
+    expect(events.some((e) => e.type === "error")).toBe(false);
+    expect(events.some((e) => e.type === "result")).toBe(false);
+  });
+
   it("canUseTool emits a request, waits, then decide(allow) resolves it", async () => {
     const c = new FakeClient();
     const events: AgentEvent[] = [];

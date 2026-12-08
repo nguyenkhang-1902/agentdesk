@@ -11,7 +11,7 @@ export interface AgentPerms {
 }
 
 export type AgentEvent =
-  | { type: "agent_created"; agentId: string; task: string; parentId?: string | null }
+  | { type: "agent_created"; agentId: string; task: string; account: string; parentId?: string | null }
   | { type: "agent_removed"; agentId: string }
   | { type: "status_change"; agentId: string; status: AgentStatus }
   | { type: "text"; agentId: string; text: string }

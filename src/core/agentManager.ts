@@ -72,7 +72,7 @@ export class AgentManager {
     const agentId = this.id();
     const w = this.launch(agentId, task, { model, cwd }, null, account, perms);
     this.record(w);
-    this.emit({ type: "agent_created", agentId, task });
+    this.emit({ type: "agent_created", agentId, task, account });
     return agentId;
   }
 
@@ -101,9 +101,10 @@ export class AgentManager {
     if (!psid) throw new Error("phiên cha chưa chạy xong lượt nào, chưa có gì để fork");
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const childId = this.id();
-    const w = this.launch(childId, text, { resume: psid, forkSession: true, cwd: parent.client.cwd }, parentId, this.account.get(parentId) ?? "default", this.perms.get(parentId) ?? {});
+    const childAccount = this.account.get(parentId) ?? "default";
+    const w = this.launch(childId, text, { resume: psid, forkSession: true, cwd: parent.client.cwd }, parentId, childAccount, this.perms.get(parentId) ?? {});
     this.record(w);
-    this.emit({ type: "agent_created", agentId: childId, task: text, parentId });
+    this.emit({ type: "agent_created", agentId: childId, task: text, account: childAccount, parentId });
     return childId;
   }
 
@@ -112,11 +113,12 @@ export class AgentManager {
     if (this.workers.size >= this.maxAgents) throw new TooManyAgents(`max ${this.maxAgents} agents`);
     const rec = this.store.load().find((r) => r.agentId === agentId);
     if (!rec) throw new Error(`no record ${agentId}`);
-    const w = this.launch(agentId, rec.task, { resume: rec.sessionId ?? undefined }, rec.parentId, rec.account ?? "default", rec.perms ?? {});
+    const account = rec.account ?? "default";
+    const w = this.launch(agentId, rec.task, { resume: rec.sessionId ?? undefined }, rec.parentId, account, rec.perms ?? {});
     w.costUsd = rec.costUsd;
     w.tokens = rec.tokens;
     this.record(w);
-    this.emit({ type: "agent_created", agentId, task: rec.task });
+    this.emit({ type: "agent_created", agentId, task: rec.task, account });
     return agentId;
   }
 

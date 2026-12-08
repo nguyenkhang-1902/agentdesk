@@ -3,13 +3,18 @@ import { reduce, initialState, type UiState } from "./state";
 import type { AgentEvent } from "../core/events";
 
 const ev = (event: AgentEvent) => ({ type: "event" as const, event });
-const created = (id: string): AgentEvent => ({ type: "agent_created", agentId: id, task: "T", parentId: null });
+const created = (id: string): AgentEvent => ({ type: "agent_created", agentId: id, task: "T", account: "default", parentId: null });
 
 describe("reduce", () => {
   it("agent_created tự chọn khi chưa có selection", () => {
     const s = reduce(initialState, ev(created("a")));
     expect(s.order).toEqual(["a"]);
     expect(s.selectedId).toBe("a");
+  });
+
+  it("agent_created lấy account thật từ sự kiện (không ép 'default')", () => {
+    const s = reduce(initialState, ev({ type: "agent_created", agentId: "a", task: "T", account: "work", parentId: null }));
+    expect(s.agents["a"].account).toBe("work");
   });
 
   it("gộp text delta liên tiếp vào 1 block", () => {
